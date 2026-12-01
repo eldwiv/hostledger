@@ -23,7 +23,7 @@ export function AccountMenu() {
   const items: { label: string; run: () => void }[] = [
     { label: 'Profile & settings', run: () => navigate('/app/settings') },
     hasDemo ? { label: 'Clear demo data', run: clearDemo } : { label: 'Load demo data', run: loadDemo },
-    { label: 'Back to home page', run: () => navigate('/') },
+    { label: 'HostLedger home page', run: () => window.location.assign(import.meta.env.BASE_URL) },
   ];
 
   useEffect(() => {

@@ -8,7 +8,7 @@ import { Charges } from './pages/Charges';
 import { Cleaners } from './pages/Cleaners';
 import { Dashboard } from './pages/Dashboard';
 import { Insights } from './pages/Insights';
-import { Landing, NotFound } from './pages/Landing';
+import { GoHome, NotFound } from './pages/NotFound';
 import { Properties } from './pages/Properties';
 import { RecurringCharges } from './pages/RecurringCharges';
 import { Settings } from './pages/Settings';
@@ -20,7 +20,6 @@ import { SyncedBookings } from './pages/SyncedBookings';
 import { Taxes } from './pages/Taxes';
 
 const TITLES: Record<string, string> = {
-  '/': 'Hostledger · Rental profit tracking',
   '/app': 'Dashboard',
   '/app/insights': 'Insights',
   '/app/properties': 'Properties',
@@ -42,7 +41,7 @@ function RouteEffects() {
   useEffect(() => {
     const key = pathname.replace(/\/$/, '') || '/';
     const t = TITLES[key] ?? (/\/statement$/.test(key) ? 'Statement' : /^\/app\/invoices\//.test(key) ? 'Invoice' : undefined);
-    document.title = t ? (pathname === '/' ? t : `${t} · Hostledger`) : 'Not found · Hostledger';
+    document.title = t ? `${t} · HostLedger` : 'Not found · HostLedger';
     if (pathname.startsWith('/app')) document.getElementById('main')?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, [pathname]);
@@ -55,7 +54,7 @@ export function App() {
       <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}>
         <RouteEffects />
         <Routes>
-          <Route path="/" element={<Landing />} />
+          <Route path="/" element={<GoHome />} />
           <Route path="/app" element={<AppShell />}>
             <Route index element={<Dashboard />} />
             <Route path="insights" element={<Insights />} />
