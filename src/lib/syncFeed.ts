@@ -4,7 +4,7 @@
  * AES-GCM using a key derived (PBKDF2-SHA256) from a passphrase. The browser decrypts it and adds
  * new stays to the Synced bookings review queue. Uses Web Crypto, available in Node 20+ and browsers.
  */
-import { addDays, overlapDays } from './dates';
+import { addDays } from './dates';
 import { parseIcal } from './ical';
 import type { Channel, Db, ISODate, SyncedEvent } from './types';
 
@@ -184,9 +184,4 @@ export function mergeFeed(db: Db, payload: FeedPayload, nowIso: string): { db: D
     (s) => !(s.origin === 'nightly' && s.state === 'pending' && okKeys.has(keyOf.get(s.propertyId) ?? '') && !present.has(s.uid)),
   );
   return { db: { ...db, synced: [...synced, ...added] }, added: added.length, unmatchedKeys: [...unmatched] };
-}
-
-/** True if the event overlaps a confirmed booking on the same property. */
-export function overlapsBooking(db: Db, s: Pick<SyncedEvent, 'propertyId' | 'checkIn' | 'checkOut'>): boolean {
-  return db.bookings.some((b) => b.propertyId === s.propertyId && b.status === 'confirmed' && overlapDays(b.checkIn, b.checkOut, s.checkIn, s.checkOut) > 0);
 }

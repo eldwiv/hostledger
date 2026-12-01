@@ -22,6 +22,22 @@ loaded through an async API (`src/data/storage.ts`) so loading and error states 
 - No exchange-rate source: amounts are never converted; the currency selector sets the single workspace currency label.
 - Tax is an estimate: a user-set flat rate (default 0%) on gross revenue or on profit. Not tax advice.
 
+## Features added in round 2
+
+- **Double-booking warnings.** `findConflicts` / `allConflicts` (`src/lib/bookings.ts`) flag confirmed bookings on the same property whose nights overlap.
+  Stays are `[check-in, check-out)`, so a checkout and a check-in on the same day are not a conflict. Shown in the booking form
+  (a warning; saving is still allowed), as a **Conflicts** notice and row badges on Bookings, and as "Overlaps a booking" on Synced bookings.
+- **Property statement.** Properties → Statement opens `/app/properties/:id/statement?from=YYYY-MM-DD&to=YYYY-MM-DD` (both inclusive).
+  It shows revenue by booking, charges by category, estimated tax, net result and occupancy (`propertyStatement` in `src/lib/statement.ts`).
+  "Print / Save as PDF" uses print styles that hide the app chrome. Demo properties are labelled as demo data on the statement.
+- **Utility cost per night.** Charge categories now include **Electricity** and **Water** (plus the existing **Utilities**).
+  Insights shows, per property, utility charges ÷ booked nights (`utilityCostPerNight`); portfolio-wide charges are left out.
+- **Payment method and reference.** Bookings have optional `paymentMethod` (M-Pesa, card, bank transfer, platform payout, cash)
+  and `paymentRef` (saved upper-case). The Bookings search matches guest name or reference, ignoring case and spaces.
+  Bookings saved before these fields existed load unchanged (`migrate` in `src/data/storage.ts` is tested).
+- **Insights month comparisons** (busiest, quietest, highest rate) leave out the current, unfinished month (`completedMonths`).
+- **Landing page pricing** text: free one-week trial, then KES 500 per month. Text only: no trial or billing is enforced.
+
 ## Metrics
 
 All formulas live in `src/lib/metrics.ts` (pure, tested in `src/lib/metrics.test.ts`). Ratios return `null`

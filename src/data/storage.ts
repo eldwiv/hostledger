@@ -37,7 +37,7 @@ export function setSimulateMode(mode: SimulateMode) {
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function migrate(raw: unknown): Db {
+export function migrate(raw: unknown): Db {
   const base = emptyDb();
   if (!raw || typeof raw !== 'object') return base;
   const r = raw as Partial<Db>;

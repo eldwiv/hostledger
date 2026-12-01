@@ -59,7 +59,7 @@ export function buildDemoData(today: ISODate): Pick<Db, 'properties' | 'bookings
     const date = addDays(start, Math.floor(rand() * (14 * 30)));
     if (date > today) continue;
     const p = properties[Math.floor(rand() * properties.length)];
-    const cat = ['Maintenance', 'Supplies', 'Cleaning', 'Other'][Math.floor(rand() * 4)];
+    const cat = ['Maintenance', 'Supplies', 'Cleaning', 'Electricity', 'Water', 'Other'][Math.floor(rand() * 6)];
     const dueDate = addDays(date, 14);
     charges.push({
       id: `demo_ch${++c}`,

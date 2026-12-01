@@ -6,9 +6,10 @@ import { Badge, DemoBadge, EmptyState } from '../components/States';
 import { useData, useReadyDb } from '../data/DataContext';
 import { formatDate } from '../lib/dates';
 import { newId } from '../lib/format';
-import { CHANNEL_LABEL, SOURCE_LABEL } from '../lib/labels';
+import { allConflicts, findConflicts, matchesBookingSearch } from '../lib/bookings';
+import { CHANNEL_LABEL, PAYMENT_METHOD_LABEL, SOURCE_LABEL } from '../lib/labels';
 import { bookingNights, isReceived } from '../lib/metrics';
-import type { Booking, Channel, Db } from '../lib/types';
+import type { Booking, Channel, Db, PaymentMethod } from '../lib/types';
 import { useNewParam } from './Properties';
 
 export function Bookings() {
@@ -25,10 +26,12 @@ export function Bookings() {
     return db.bookings
       .filter((b) => property === 'all' || b.propertyId === property)
       .filter((b) => (when === 'upcoming' ? b.checkOut > today : when === 'past' ? b.checkOut <= today : true))
-      .filter((b) => !q || b.guestName.toLowerCase().includes(q.toLowerCase()))
+      .filter((b) => matchesBookingSearch(b, q))
       .sort((a, b) => (a.checkIn < b.checkIn ? 1 : -1));
   }, [db.bookings, property, when, q, today]);
 
+  const conflicts = useMemo(() => allConflicts(db.bookings), [db.bookings]);
+  const conflictIds = useMemo(() => new Set(conflicts.flat().map((b) => b.id)), [conflicts]);
   const propName = (id: string) => db.properties.find((p) => p.id === id)?.name ?? 'Unknown';
   const cleanerName = (id: string | null) => (id ? (db.cleaners.find((c) => c.id === id)?.name ?? '-') : '-');
   const close = () => {
@@ -78,10 +81,27 @@ export function Bookings() {
           </select>
         </div>
         <div className="field-inline">
-          <label htmlFor="bf-q">Guest</label>
-          <input id="bf-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search guest name" />
+          <label htmlFor="bf-q">Guest or payment reference</label>
+          <input id="bf-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. name or M-Pesa code" />
         </div>
       </div>
+      {conflicts.length > 0 && (
+        <div className="banner banner-warn conflicts" role="status">
+          <div>
+            <strong>
+              Conflicts: {conflicts.length} double booking{conflicts.length === 1 ? '' : 's'}
+            </strong>
+            <ul>
+              {conflicts.map(([a, b]) => (
+                <li key={`${a.id}-${b.id}`}>
+                  {propName(a.propertyId)}: {a.guestName || 'Guest'} ({formatDate(a.checkIn, { year: false })} to {formatDate(a.checkOut, { year: false })}) overlaps{' '}
+                  {b.guestName || 'Guest'} ({formatDate(b.checkIn, { year: false })} to {formatDate(b.checkOut, { year: false })})
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
       {list.length === 0 ? (
         <div className="card">
           <EmptyState
@@ -110,6 +130,7 @@ export function Bookings() {
                 <th scope="col">Channel</th>
                 <th scope="col">Status</th>
                 <th scope="col">Payout</th>
+                <th scope="col">Payment</th>
                 <th scope="col">Cleaner</th>
                 <th scope="col"><span className="sr-only">Actions</span></th>
               </tr>
@@ -119,7 +140,7 @@ export function Bookings() {
                 <tr key={b.id} className={b.status === 'cancelled' ? 'row-muted' : undefined}>
                   <th scope="row">
                     {b.guestName || 'Guest'} <DemoBadge show={b.source === 'demo'} />
-                    {b.source === 'ical' && <Badge tone="info">iCal import</Badge>}
+                    {b.source === 'ical' && <Badge tone="info">iCal import</Badge>} {conflictIds.has(b.id) && <Badge tone="bad">Conflict</Badge>}
                   </th>
                   <td>{propName(b.propertyId)}</td>
                   <td><time dateTime={b.checkIn}>{formatDate(b.checkIn)}</time></td>
@@ -142,6 +163,10 @@ export function Bookings() {
                         Mark received<span className="sr-only"> for {b.guestName || 'guest'}</span>
                       </button>
                     )}
+                  </td>
+                  <td>
+                    {b.paymentMethod ? PAYMENT_METHOD_LABEL[b.paymentMethod] : '-'}
+                    {b.paymentRef && <span className="muted small block mono">{b.paymentRef}</span>}
                   </td>
                   <td>{cleanerName(b.cleanerId)}</td>
                   <td className="actions">
@@ -204,7 +229,11 @@ export function BookingForm({
     payoutReceived: initial?.payoutReceived ?? false,
     cleanerId: initial?.cleanerId ?? '',
     notes: initial?.notes ?? '',
+    paymentMethod: (initial?.paymentMethod ?? '') as PaymentMethod | '',
+    paymentRef: initial?.paymentRef ?? '',
   });
+  const clashes = findConflicts(db.bookings, { id: initial?.id, propertyId: f.propertyId, checkIn: f.checkIn, checkOut: f.checkOut, status: f.status });
+  const propName = (id: string) => db.properties.find((p) => p.id === id)?.name ?? 'this property';
   const [err, setErr] = useState<string | null>(null);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
   return (
@@ -229,6 +258,8 @@ export function BookingForm({
           payoutReceived: f.payoutReceived,
           cleanerId: f.cleanerId || null,
           notes: f.notes,
+          paymentMethod: f.paymentMethod || null,
+          paymentRef: f.paymentRef.trim().toUpperCase(),
           source: initial?.source ?? 'manual',
         });
       }}
@@ -281,7 +312,34 @@ export function BookingForm({
             ))}
           </select>
         </Field>
+        <Field label="Payment method" htmlFor="b-pm">
+          <select id="b-pm" className="select" value={f.paymentMethod} onChange={(e) => set('paymentMethod', e.target.value as PaymentMethod | '')}>
+            <option value="">Not recorded</option>
+            {Object.entries(PAYMENT_METHOD_LABEL).map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Payment reference" htmlFor="b-ref" hint="e.g. an M-Pesa code. Searchable on the Bookings page.">
+          <input id="b-ref" value={f.paymentRef} onChange={(e) => set('paymentRef', e.target.value)} autoComplete="off" spellCheck={false} />
+        </Field>
       </div>
+      {clashes.length > 0 && (
+        <div className="form-warning" role="status">
+          <strong>Double booking:</strong> {propName(f.propertyId)} already has {clashes.length === 1 ? 'a confirmed booking' : `${clashes.length} confirmed bookings`} on these
+          nights:
+          <ul>
+            {clashes.map((c) => (
+              <li key={c.id}>
+                {c.guestName || 'Guest'}, {formatDate(c.checkIn)} to {formatDate(c.checkOut)}
+              </li>
+            ))}
+          </ul>
+          You can still save; check the dates first.
+        </div>
+      )}
       <div className="checkbox">
         <input id="b-paid" type="checkbox" checked={f.payoutReceived} onChange={(e) => set('payoutReceived', e.target.checked)} />
         <label htmlFor="b-paid">Payout already received</label>

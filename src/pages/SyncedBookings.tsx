@@ -4,7 +4,8 @@ import { Field, Modal } from '../components/Modal';
 import { PageHeader, Panel } from '../components/Panels';
 import { Badge, EmptyState } from '../components/States';
 import { useData, useReadyDb } from '../data/DataContext';
-import { formatDate, overlapDays } from '../lib/dates';
+import { formatDate } from '../lib/dates';
+import { findConflicts } from '../lib/bookings';
 import { parseIcal } from '../lib/ical';
 import { bookingNights } from '../lib/metrics';
 import type { SyncedEvent } from '../lib/types';
@@ -102,8 +103,7 @@ export function SyncedBookings() {
     setMsg({ tone: 'good', text: `Imported ${fresh.length} new event(s); ${events.length - fresh.length} already imported.` });
   };
 
-  const overlaps = (s: SyncedEvent) =>
-    db.bookings.some((b) => b.propertyId === s.propertyId && b.status === 'confirmed' && overlapDays(b.checkIn, b.checkOut, s.checkIn, s.checkOut) > 0);
+  const overlaps = (s: SyncedEvent) => findConflicts(db.bookings, s).length > 0;
 
   const setState = (id: string, state: SyncedEvent['state']) => update((d) => ({ ...d, synced: d.synced.map((s) => (s.id === id ? { ...s, state } : s)) }));
 
