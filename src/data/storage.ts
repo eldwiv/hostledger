@@ -45,7 +45,11 @@ export function migrate(raw: unknown): Db {
     ...base,
     ...r,
     version: 1,
-    settings: { ...DEFAULT_SETTINGS, ...(r.settings ?? {}) },
+    settings: {
+      ...DEFAULT_SETTINGS,
+      ...(r.settings ?? {}),
+      invoice: { ...DEFAULT_SETTINGS.invoice, ...(r.settings?.invoice ?? {}) },
+    },
   };
 }
 

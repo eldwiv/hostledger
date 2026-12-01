@@ -135,6 +135,20 @@ export interface Settings {
   /** Passphrase for the encrypted nightly sync feed. Stays in this browser. */
   syncPassphrase: string;
   lastSync: SyncStatus | null;
+  invoice: InvoiceSettings;
+}
+
+export interface InvoiceSettings {
+  /** Business name and details printed on invoices (address, phone, tax number if any). */
+  businessName: string;
+  businessDetails: string;
+  /** Default payment instructions, e.g. bank or M-Pesa details. */
+  paymentInstructions: string;
+  numberPrefix: string;
+  /** Next sequence numbers; only advance when an invoice is issued or a payment is recorded. */
+  nextNumber: number;
+  nextReceiptNumber: number;
+  termsDays: number;
 }
 
 export interface SyncStatus {
@@ -157,6 +171,68 @@ export interface Db {
   synced: SyncedEvent[];
   settings: Settings;
   feedback: { at: string; text: string }[];
+  invoices: Invoice[];
+}
+
+/** Money on invoices is integer minor units (e.g. cents) in the invoice's currency. */
+export interface InvoiceLine {
+  id: string;
+  description: string;
+  /** Up to 2 decimals. */
+  quantity: number;
+  unitPrice: number;
+}
+
+export interface InvoiceCustomer {
+  name: string;
+  email: string;
+  /** International format with country code, for WhatsApp. */
+  phone: string;
+  address: string;
+}
+
+export interface InvoicePayment {
+  id: string;
+  receiptNumber: string;
+  date: ISODate;
+  amount: number;
+  method: PaymentMethod | 'other';
+  reference: string;
+  note: string;
+  recordedAt: string;
+}
+
+export type DeliveryChannel = 'email' | 'whatsapp' | 'share' | 'download' | 'other';
+
+export interface InvoiceEvent {
+  at: string;
+  type: 'created' | 'issued' | 'sent' | 'delivery_failed' | 'payment' | 'payment_removed' | 'voided' | 'due_date_changed';
+  detail: string;
+}
+
+export interface Invoice {
+  id: string;
+  /** Assigned when issued; null while a draft. */
+  number: string | null;
+  status: 'draft' | 'issued' | 'void';
+  customer: InvoiceCustomer;
+  /** Business details frozen at issue (copied from settings). */
+  issuer: { name: string; details: string } | null;
+  currency: string;
+  issueDate: ISODate;
+  dueDate: ISODate;
+  lines: InvoiceLine[];
+  notes: string;
+  paymentInstructions: string;
+  propertyId: string | null;
+  bookingId: string | null;
+  delivery: 'not_sent' | 'sent' | 'failed';
+  payments: InvoicePayment[];
+  voidReason: string | null;
+  history: InvoiceEvent[];
+  createdAt: string;
+  issuedAt: string | null;
+  source: RecordSource;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -169,6 +245,15 @@ export const DEFAULT_SETTINGS: Settings = {
   userEmail: '',
   syncPassphrase: '',
   lastSync: null,
+  invoice: {
+    businessName: '',
+    businessDetails: '',
+    paymentInstructions: '',
+    numberPrefix: 'INV-',
+    nextNumber: 1,
+    nextReceiptNumber: 1,
+    termsDays: 14,
+  },
 };
 
 export function emptyDb(): Db {
@@ -180,7 +265,8 @@ export function emptyDb(): Db {
     recurring: [],
     cleaners: [],
     synced: [],
-    settings: { ...DEFAULT_SETTINGS },
+    settings: { ...DEFAULT_SETTINGS, invoice: { ...DEFAULT_SETTINGS.invoice } },
     feedback: [],
+    invoices: [],
   };
 }

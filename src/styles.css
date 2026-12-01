@@ -1402,6 +1402,121 @@ h2.kpi-label {
   padding-top: 12px;
 }
 
+.nav-badge.bad {
+  background: var(--bad-bg);
+  color: var(--bad);
+  border-color: transparent;
+}
+.field-inline #if-q {
+  width: min(320px, 100%);
+}
+.kpi-grid-4 {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+.pre {
+  white-space: pre-line;
+}
+.table th.wrap {
+  white-space: normal;
+}
+.editor-grid,
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.detail-grid {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+.detail-side {
+  display: grid;
+  gap: 14px;
+}
+.lines-table td {
+  white-space: normal;
+  vertical-align: top;
+}
+.lines-table td:first-child {
+  min-width: 220px;
+  width: 50%;
+}
+.input-qty {
+  width: 80px;
+  text-align: right;
+}
+.input-money {
+  width: 130px;
+  text-align: right;
+}
+.invoice-doc {
+  display: grid;
+  gap: 18px;
+}
+.doc-meta {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+  text-align: right;
+}
+.doc-meta div {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}
+.doc-meta dt {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+.doc-meta dd {
+  margin: 0;
+  font-weight: 650;
+}
+.payments,
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.payments li {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.timeline li {
+  padding-left: 12px;
+  border-left: 2px solid var(--border);
+}
+.send-steps {
+  display: grid;
+  gap: 14px;
+  padding-left: 20px;
+}
+.form-error-box {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bad-bg);
+  color: var(--bad);
+  margin-bottom: 12px;
+}
+.form-error-box ul,
+.form-warning ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.form-error-box a {
+  color: inherit;
+}
+@media (max-width: 1100px) {
+  .editor-grid,
+  .detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media print {
   :root,
   :root[data-theme='dark'] {
