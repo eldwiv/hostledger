@@ -170,6 +170,9 @@ export function Bookings() {
                   </td>
                   <td>{cleanerName(b.cleanerId)}</td>
                   <td className="actions">
+                    <Link className="btn btn-sm" to={`/app/invoices/new?booking=${b.id}`}>
+                      Invoice<span className="sr-only"> booking for {b.guestName || 'guest'}</span>
+                    </Link>
                     <button type="button" className="btn btn-sm" onClick={() => setEditing(b)}>
                       Edit<span className="sr-only"> booking for {b.guestName || 'guest'}</span>
                     </button>

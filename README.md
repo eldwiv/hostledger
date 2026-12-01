@@ -38,6 +38,26 @@ loaded through an async API (`src/data/storage.ts`) so loading and error states 
 - **Insights month comparisons** (busiest, quietest, highest rate) leave out the current, unfinished month (`completedMonths`).
 - **Landing page pricing** text: free one-week trial, then KES 500 per month. Text only: no trial or billing is enforced.
 
+## Invoices (first slice)
+
+Finances → **Invoices**: draft, issue, send, download, record payments with receipts, overdue flag, void with reason, list and search.
+Rules live in `src/lib/invoices.ts` (pure, tested); PDFs come from a small built-in writer (`src/lib/pdf.ts`, `src/lib/invoicePdf.ts`).
+
+- **Lifecycle.** Draft (editable, autosaved, no number) → Issued (numbered `INV-0001`…, content and business details locked) → Void (kept, with a required reason).
+  Corrections: void with a reason, then create a new invoice. Drafts can be deleted; issued invoices can't.
+- **Money** is stored as integer minor units (e.g. cents) in the invoice's own currency, never floats. Amounts are not converted.
+- **Payments** (date, amount, method, reference, note) can be partial; each gets a receipt number (`RCT-0001`…) and a downloadable receipt PDF
+  showing the balance after it. Overpayment is refused in this slice. A payment recorded by mistake can be removed with a reason; its number isn't reused.
+- **Status** is derived, never stored: Unpaid, Partially paid, Paid, Overdue (balance left after the due date; due today is not overdue), Draft, Void.
+  Delivery is tracked separately: Not sent, Sent, Delivery failed. The sidebar shows the number of overdue invoices.
+- **Sending.** There is no email server. Send opens your email app (`mailto:`), WhatsApp (`wa.me`, needs a phone number with country code) or the
+  device share sheet (with the PDF, where the browser supports it), then asks you to confirm it went out. Delivery is never assumed; you can mark it failed.
+- **Search** matches invoice number, customer name, email, phone, payment references and receipt numbers.
+- **From a booking:** Bookings → Invoice pre-fills the guest and the stay. Invoices are documents; they don't change revenue figures on the dashboard.
+- **Settings → Invoices:** business name and details, default payment instructions, number prefix and next number, payment terms.
+- Not in this slice: tax lines, credit notes, refunds and overpayment credit, automatic reminders, recurring invoices, online payment.
+  What an invoice must legally contain (tax numbers, sequential numbering, e-invoicing) depends on where you operate.
+
 ## Metrics
 
 All formulas live in `src/lib/metrics.ts` (pure, tested in `src/lib/metrics.test.ts`). Ratios return `null`

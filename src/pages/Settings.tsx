@@ -7,6 +7,64 @@ import { CURRENCIES } from '../lib/format';
 import { emptyDb, type ThemePref } from '../lib/types';
 import { MIN_PASSPHRASE } from '../lib/syncFeed';
 
+function InvoiceSettingsPanel() {
+  const db = useReadyDb();
+  const { updateSettings } = useData();
+  const s = db.settings.invoice;
+  const [f, setF] = useState({ ...s, nextNumber: String(s.nextNumber), termsDays: String(s.termsDays) });
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  return (
+    <Panel title="Invoices" info="Printed on new invoices. Issued invoices keep the details they were issued with.">
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          const next = Number(f.nextNumber);
+          const terms = Number(f.termsDays);
+          if (!/^[A-Za-z0-9/_-]{0,12}$/.test(f.numberPrefix)) return setMsg({ ok: false, text: 'Prefix: up to 12 letters, digits, - / or _.' });
+          if (!Number.isInteger(next) || next < 1) return setMsg({ ok: false, text: 'Next number must be a whole number, 1 or more.' });
+          if (!Number.isInteger(terms) || terms < 0 || terms > 365) return setMsg({ ok: false, text: 'Payment terms: 0 to 365 days.' });
+          updateSettings({
+            invoice: { ...db.settings.invoice, businessName: f.businessName.trim(), businessDetails: f.businessDetails.trim(), paymentInstructions: f.paymentInstructions.trim(), numberPrefix: f.numberPrefix, nextNumber: next, termsDays: terms },
+          });
+          setMsg({ ok: true, text: 'Saved. Applies to drafts created from now on and to invoices issued from now on.' });
+        }}
+      >
+        <Field label="Business name" htmlFor="iv-name" hint={`Defaults to the workspace name (${db.settings.workspaceName}).`}>
+          <input id="iv-name" value={f.businessName} onChange={(e) => setF({ ...f, businessName: e.target.value })} />
+        </Field>
+        <Field label="Business details" htmlFor="iv-details" hint="Address, phone, email, and a tax registration number if you need one (requirements depend on where you operate).">
+          <textarea id="iv-details" rows={3} value={f.businessDetails} onChange={(e) => setF({ ...f, businessDetails: e.target.value })} />
+        </Field>
+        <Field label="Default payment instructions" htmlFor="iv-pay" hint="e.g. M-Pesa paybill and account, or bank details.">
+          <textarea id="iv-pay" rows={3} value={f.paymentInstructions} onChange={(e) => setF({ ...f, paymentInstructions: e.target.value })} />
+        </Field>
+        <div className="form-grid">
+          <Field label="Number prefix" htmlFor="iv-prefix">
+            <input id="iv-prefix" value={f.numberPrefix} onChange={(e) => setF({ ...f, numberPrefix: e.target.value })} />
+          </Field>
+          <Field label="Next number" htmlFor="iv-next" hint="Numbers already used are skipped.">
+            <input id="iv-next" inputMode="numeric" value={f.nextNumber} onChange={(e) => setF({ ...f, nextNumber: e.target.value })} />
+          </Field>
+          <Field label="Payment terms (days)" htmlFor="iv-terms">
+            <input id="iv-terms" inputMode="numeric" value={f.termsDays} onChange={(e) => setF({ ...f, termsDays: e.target.value })} />
+          </Field>
+        </div>
+        {msg && (
+          <p className={msg.ok ? 'form-ok' : 'form-error'} role={msg.ok ? 'status' : 'alert'}>
+            {msg.text}
+          </p>
+        )}
+        <div className="form-actions">
+          <button type="submit" className="btn btn-primary">
+            Save invoice settings
+          </button>
+        </div>
+      </form>
+    </Panel>
+  );
+}
+
 function SyncPanel() {
   const db = useReadyDb();
   const { updateSettings, syncNow, syncing } = useData();
@@ -158,6 +216,8 @@ export function Settings() {
             </select>
           </Field>
         </Panel>
+
+        <InvoiceSettingsPanel />
 
         <SyncPanel />
 

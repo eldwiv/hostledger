@@ -3,13 +3,14 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useData } from '../data/DataContext';
 import { formatDate } from '../lib/dates';
 import { CURRENCIES } from '../lib/format';
+import { isOverdue } from '../lib/invoices';
 import { AccountMenu } from './AccountMenu';
 import { InfoTip } from './InfoTip';
 import { Field, Modal } from './Modal';
 import { ErrorState, LoadingBlock } from './States';
 import { useEffectiveTheme } from './theme';
 
-type NavItem = { to: string; label: string; end?: boolean; badge?: 'synced' };
+type NavItem = { to: string; label: string; end?: boolean; badge?: 'synced' | 'overdue' };
 const NAV: { heading?: string; items: NavItem[] }[] = [
   {
     items: [
@@ -29,6 +30,7 @@ const NAV: { heading?: string; items: NavItem[] }[] = [
   {
     heading: 'Finances',
     items: [
+      { to: '/app/invoices', label: 'Invoices', badge: 'overdue' },
       { to: '/app/charges', label: 'Charges' },
       { to: '/app/recurring', label: 'Recurring charges' },
       { to: '/app/taxes', label: 'Taxes' },
@@ -51,6 +53,8 @@ export function Wordmark() {
 function Sidebar({ onNavigate, onFeedback }: { onNavigate: () => void; onFeedback: () => void }) {
   const { db } = useData();
   const pending = db?.synced.filter((s) => s.state === 'pending').length ?? 0;
+  const { today } = useData();
+  const overdue = db?.invoices.filter((i) => isOverdue(i, today)).length ?? 0;
   return (
     <>
       <div className="sidebar-top">
@@ -70,6 +74,12 @@ function Sidebar({ onNavigate, onFeedback }: { onNavigate: () => void; onFeedbac
                 <li key={it.to}>
                   <NavLink to={it.to} end={it.end} className="nav-link" onClick={onNavigate}>
                     <span>{it.label}</span>
+                    {it.badge === 'overdue' && overdue > 0 && (
+                      <span className="nav-badge bad">
+                        {overdue}
+                        <span className="sr-only"> overdue</span>
+                      </span>
+                    )}
                     {it.badge === 'synced' &&
                       (pending > 0 ? (
                         <span className="nav-badge warn">

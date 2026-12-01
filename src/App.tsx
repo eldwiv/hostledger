@@ -12,6 +12,9 @@ import { Landing, NotFound } from './pages/Landing';
 import { Properties } from './pages/Properties';
 import { RecurringCharges } from './pages/RecurringCharges';
 import { Settings } from './pages/Settings';
+import { Invoices } from './pages/Invoices';
+import { InvoiceEditor } from './pages/InvoiceEditor';
+import { InvoiceDetail } from './pages/InvoiceDetail';
 import { Statement } from './pages/Statement';
 import { SyncedBookings } from './pages/SyncedBookings';
 import { Taxes } from './pages/Taxes';
@@ -25,6 +28,8 @@ const TITLES: Record<string, string> = {
   '/app/synced': 'Synced bookings',
   '/app/cleaners': 'Cleaners',
   '/app/charges': 'Charges',
+  '/app/invoices': 'Invoices',
+  '/app/invoices/new': 'New invoice',
   '/app/recurring': 'Recurring charges',
   '/app/taxes': 'Taxes',
   '/app/settings': 'Settings',
@@ -36,7 +41,7 @@ function RouteEffects() {
   useEffectiveTheme(db?.settings.theme ?? 'system');
   useEffect(() => {
     const key = pathname.replace(/\/$/, '') || '/';
-    const t = TITLES[key] ?? (/\/statement$/.test(key) ? 'Statement' : undefined);
+    const t = TITLES[key] ?? (/\/statement$/.test(key) ? 'Statement' : /^\/app\/invoices\//.test(key) ? 'Invoice' : undefined);
     document.title = t ? (pathname === '/' ? t : `${t} · Hostledger`) : 'Not found · Hostledger';
     if (pathname.startsWith('/app')) document.getElementById('main')?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
@@ -60,6 +65,10 @@ export function App() {
             <Route path="synced" element={<SyncedBookings />} />
             <Route path="cleaners" element={<Cleaners />} />
             <Route path="charges" element={<Charges />} />
+            <Route path="invoices" element={<Invoices />} />
+            <Route path="invoices/new" element={<InvoiceEditor />} />
+            <Route path="invoices/:id/edit" element={<InvoiceEditor />} />
+            <Route path="invoices/:id" element={<InvoiceDetail />} />
             <Route path="recurring" element={<RecurringCharges />} />
             <Route path="taxes" element={<Taxes />} />
             <Route path="settings" element={<Settings />} />
