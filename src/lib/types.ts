@@ -31,13 +31,23 @@ export interface Booking {
   payoutReceived: boolean;
   cleanerId: string | null;
   notes: string;
+  /** Optional; older saved bookings don't have these fields. */
+  paymentMethod?: PaymentMethod | null;
+  /** e.g. an M-Pesa transaction code. */
+  paymentRef?: string;
   source: RecordSource;
 }
 
+export type PaymentMethod = 'mpesa' | 'card' | 'bank' | 'platform' | 'cash';
+
 export const TAX_CATEGORY = 'Tax payment';
+/** Categories counted as utilities for cost-per-night. */
+export const UTILITY_CATEGORIES = ['Utilities', 'Electricity', 'Water'] as const;
 export const CHARGE_CATEGORIES = [
   'Cleaning',
   'Utilities',
+  'Electricity',
+  'Water',
   'Internet',
   'Maintenance',
   'Supplies',

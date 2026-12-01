@@ -3,10 +3,11 @@
  * Every ratio goes through safeDivide and returns null when the denominator is 0,
  * so the UI can render "-" instead of NaN or Infinity.
  */
-import { addDays, dayNum, maxDate, overlapDays, startOfYear } from './dates';
+import { addDays, addMonths, dayNum, maxDate, overlapDays, startOfMonth, startOfYear } from './dates';
 import { buckets, previousRange, type Interval, type Range } from './period';
 import {
   TAX_CATEGORY,
+  UTILITY_CATEGORIES,
   type Booking,
   type Charge,
   type Db,
@@ -292,3 +293,41 @@ export function kpisWithPrevious(db: Db, r: Range) {
   return { current: computeKpis(db, r), previous: computeKpis(db, prevRange), prevRange };
 }
 
+
+/**
+ * Month buckets for "best/worst month" comparisons. The current calendar month is still in progress,
+ * so it is left out. Months with no available nights are left out too.
+ */
+export function completedMonths(db: Db, r: Range, today: ISODate): SeriesPoint[] {
+  const current = startOfMonth(today);
+  return timeSeries(db, r, 'month').filter((m) => m.availableNights > 0 && !(m.start >= current && m.start < addMonths(current, 1)));
+}
+
+export interface UtilityRow {
+  id: string;
+  name: string;
+  /** Totals per utility category (Utilities, Electricity, Water). */
+  byCategory: Record<(typeof UTILITY_CATEGORIES)[number], number>;
+  total: number;
+  bookedNights: number;
+  /** Utility cost per booked night; null when there are no booked nights. */
+  perNight: number | null;
+}
+
+/** Utility charges assigned to each property in the range, divided by its booked nights. Portfolio-wide charges are excluded. */
+export function utilityCostPerNight(db: Db, r: Range): UtilityRow[] {
+  return db.properties.map((p) => {
+    const byCategory = { Utilities: 0, Electricity: 0, Water: 0 };
+    for (const c of db.charges) {
+      if (c.propertyId !== p.id || !inRange(c.date, r)) continue;
+      if ((UTILITY_CATEGORIES as readonly string[]).includes(c.category)) byCategory[c.category as keyof typeof byCategory] += c.amount;
+    }
+    const total = byCategory.Utilities + byCategory.Electricity + byCategory.Water;
+    const nights = bookedNights(
+      db.bookings.filter((b) => b.propertyId === p.id),
+      [p],
+      r,
+    );
+    return { id: p.id, name: p.name, byCategory, total, bookedNights: nights, perNight: safeDivide(total, nights) };
+  });
+}

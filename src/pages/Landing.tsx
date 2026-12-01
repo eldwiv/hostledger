@@ -55,6 +55,13 @@ export function Landing() {
             </p>
           </article>
         </section>
+        <section className="pricing card" aria-labelledby="pricing-h">
+          <h2 id="pricing-h">Pricing</h2>
+          <p className="price">
+            <strong>KES 500</strong> <span className="muted">per month</span>
+          </p>
+          <p>Free for one week, then one flat monthly fee.</p>
+        </section>
         <p className="muted small landing-note">Your data stays in this browser. There are no accounts yet.</p>
       </main>
     </div>

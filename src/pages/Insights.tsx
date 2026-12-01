@@ -7,7 +7,7 @@ import { useData, useReadyDb } from '../data/DataContext';
 import { monthLabel } from '../lib/dates';
 import { formatPct } from '../lib/format';
 import { CHANNEL_LABEL } from '../lib/labels';
-import { bookingNights, chargesByCategory, computeKpis, propertyComparison, revenueInRange, safeDivide, timeSeries } from '../lib/metrics';
+import { bookingNights, chargesByCategory, completedMonths, computeKpis, propertyComparison, revenueInRange, safeDivide, utilityCostPerNight } from '../lib/metrics';
 import { PERIODS, resolvePeriod, type PeriodKey } from '../lib/period';
 import type { Channel } from '../lib/types';
 
@@ -23,7 +23,8 @@ export function Insights() {
 
   const data = useMemo(() => {
     const k = computeKpis(db, range);
-    const months = timeSeries(db, range, 'month').filter((m) => m.availableNights > 0);
+    // The current month is still in progress, so it is left out of month-vs-month comparisons.
+    const months = completedMonths(db, range, today);
     const busiest = [...months].filter((m) => m.occupancy !== null).sort((a, b) => (b.occupancy ?? 0) - (a.occupancy ?? 0))[0];
     const quietest = [...months].filter((m) => m.occupancy !== null).sort((a, b) => (a.occupancy ?? 0) - (b.occupancy ?? 0))[0];
     const bestRate = [...months].filter((m) => m.adr !== null).sort((a, b) => (b.adr ?? 0) - (a.adr ?? 0))[0];
@@ -46,8 +47,10 @@ export function Insights() {
       cancelRate: safeDivide(inRange.length - confirmed.length, inRange.length),
       channelRows,
       margin: safeDivide(k.netProfit, k.grossRevenue),
+      completedMonthCount: months.length,
+      utilities: utilityCostPerNight(db, range),
     };
-  }, [db, range]);
+  }, [db, range, today]);
 
   const empty = !data.k.hasActivity;
 
@@ -85,6 +88,7 @@ export function Insights() {
                   <strong>{monthLabel(data.quietest.start)}</strong> at {formatPct(data.quietest.occupancy)}.
                 </li>
               )}
+              {data.completedMonthCount === 0 && <li className="muted">No completed month in this period yet, so month comparisons are skipped.</li>}
               {data.bestRate && (
                 <li>
                   Highest average daily rate: <strong>{money(data.bestRate.adr)}</strong> in {monthLabel(data.bestRate.start)}.
@@ -109,6 +113,7 @@ export function Insights() {
                 </li>
               )}
             </ul>
+            <p className="muted small">Month comparisons leave out the current month, which is still in progress.</p>
           </Panel>
           <Panel title="Revenue by channel" info="Channel is whatever you recorded on each booking. It does not imply the booking was synced.">
             {data.channelRows.length === 0 ? (
@@ -132,6 +137,43 @@ export function Insights() {
                   );
                 })}
               </ul>
+            )}
+          </Panel>
+          <Panel
+            title="Utility cost per booked night"
+            className="span-2"
+            info="Electricity, Water and Utilities charges assigned to each property in this period, divided by its booked nights. Portfolio-wide charges are not included."
+          >
+            {data.utilities.every((u) => u.total === 0) ? (
+              <EmptyState title="No utility charges in this period">Record Electricity, Water or Utilities charges against a property.</EmptyState>
+            ) : (
+              <div className="table-wrap">
+                <table className="table table-compact">
+                  <caption className="sr-only">Utility cost per booked night by property</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Property</th>
+                      <th scope="col" className="num">Electricity</th>
+                      <th scope="col" className="num">Water</th>
+                      <th scope="col" className="num">Other utilities</th>
+                      <th scope="col" className="num">Booked nights</th>
+                      <th scope="col" className="num">Per booked night</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.utilities.map((u) => (
+                      <tr key={u.id}>
+                        <th scope="row">{u.name}</th>
+                        <td className="num">{money(u.byCategory.Electricity)}</td>
+                        <td className="num">{money(u.byCategory.Water)}</td>
+                        <td className="num">{money(u.byCategory.Utilities)}</td>
+                        <td className="num">{u.bookedNights}</td>
+                        <td className="num strong">{money(u.perNight)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </Panel>
           <Panel title="Per-property summary">

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Field, Modal } from '../components/Modal';
 import { PageHeader } from '../components/Panels';
 import { DemoBadge, EmptyState } from '../components/States';
@@ -108,6 +108,9 @@ export function Properties() {
                   <td className="num">{money(k.estimatedTax)}</td>
                   <td className={`num strong${k.netProfit < 0 ? ' neg' : ''}`}>{money(k.netProfit)}</td>
                   <td className="actions">
+                    <Link className="btn btn-sm" to={`/app/properties/${p.id}/statement`} aria-label={`Statement for ${p.name}`}>
+                      Statement
+                    </Link>
                     <button type="button" className="btn btn-sm" onClick={() => setEditing(p)} aria-label={`Edit ${p.name}`}>
                       Edit
                     </button>

@@ -12,6 +12,7 @@ import { Landing, NotFound } from './pages/Landing';
 import { Properties } from './pages/Properties';
 import { RecurringCharges } from './pages/RecurringCharges';
 import { Settings } from './pages/Settings';
+import { Statement } from './pages/Statement';
 import { SyncedBookings } from './pages/SyncedBookings';
 import { Taxes } from './pages/Taxes';
 
@@ -34,7 +35,8 @@ function RouteEffects() {
   const { db } = useData();
   useEffectiveTheme(db?.settings.theme ?? 'system');
   useEffect(() => {
-    const t = TITLES[pathname.replace(/\/$/, '') || '/'];
+    const key = pathname.replace(/\/$/, '') || '/';
+    const t = TITLES[key] ?? (/\/statement$/.test(key) ? 'Statement' : undefined);
     document.title = t ? (pathname === '/' ? t : `${t} · Hostledger`) : 'Not found · Hostledger';
     if (pathname.startsWith('/app')) document.getElementById('main')?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
@@ -53,6 +55,7 @@ export function App() {
             <Route index element={<Dashboard />} />
             <Route path="insights" element={<Insights />} />
             <Route path="properties" element={<Properties />} />
+            <Route path="properties/:id/statement" element={<Statement />} />
             <Route path="bookings" element={<Bookings />} />
             <Route path="synced" element={<SyncedBookings />} />
             <Route path="cleaners" element={<Cleaners />} />
