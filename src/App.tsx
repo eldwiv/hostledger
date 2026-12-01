@@ -45,7 +45,7 @@ function RouteEffects() {
 export function App() {
   return (
     <DataProvider>
-      <BrowserRouter>
+      <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}>
         <RouteEffects />
         <Routes>
           <Route path="/" element={<Landing />} />
