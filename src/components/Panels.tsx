@@ -1,0 +1,140 @@
+import type { ReactNode } from 'react';
+import type { Comparison } from '../lib/metrics';
+import { formatPct } from '../lib/format';
+import { InfoTip } from './InfoTip';
+
+export function Panel({
+  title,
+  info,
+  actions,
+  children,
+  className = '',
+  headingLevel = 2,
+}: {
+  title: string;
+  info?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  headingLevel?: 2 | 3;
+}) {
+  const H = headingLevel === 2 ? 'h2' : 'h3';
+  return (
+    <section className={`card panel ${className}`} aria-label={title}>
+      <div className="panel-head">
+        <div className="panel-title">
+          <H>{title}</H>
+          {info && <InfoTip label={title}>{info}</InfoTip>}
+        </div>
+        {actions && <div className="panel-actions">{actions}</div>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function KpiCard({
+  label,
+  info,
+  value,
+  comparison,
+  kind = 'money',
+  comparisonLabel = 'vs previous period',
+  invert = false,
+  sub,
+}: {
+  label: string;
+  info: ReactNode;
+  value: string;
+  comparison: Comparison | null;
+  /** 'points' shows the delta of a ratio in percentage points. */
+  kind?: 'money' | 'points' | 'count';
+  comparisonLabel?: string;
+  invert?: boolean;
+  sub?: string;
+}) {
+  let cmp: ReactNode = <span className="muted">No previous data</span>;
+  if (comparison) {
+    const d = comparison.delta;
+    const up = d > 0;
+    const flat = Math.abs(d) < 1e-9;
+    const good = flat ? null : invert ? !up : up;
+    const text =
+      kind === 'points'
+        ? `${up ? '+' : ''}${(d * 100).toFixed(1)} pts`
+        : comparison.pct === null
+          ? kind === 'count'
+            ? `${up ? '+' : ''}${Math.round(d)}`
+            : 'New'
+          : `${up ? '+' : ''}${formatPct(comparison.pct)}`;
+    cmp = (
+      <span className={`delta ${good === null ? '' : good ? 'delta-good' : 'delta-bad'}`}>
+        <span aria-hidden="true">{flat ? '→' : up ? '▲' : '▼'}</span> {flat ? 'No change' : text}{' '}
+        <span className="muted">{comparisonLabel}</span>
+      </span>
+    );
+  }
+  return (
+    <div className="card kpi">
+      <div className="kpi-label">
+        <h3>{label}</h3>
+        <InfoTip label={label}>{info}</InfoTip>
+      </div>
+      <p className="kpi-value">{value}</p>
+      {sub && <p className="kpi-sub muted">{sub}</p>}
+      <p className="kpi-cmp">{cmp}</p>
+    </div>
+  );
+}
+
+/** Text alternative for a chart: an expandable data table. */
+export function DataTableToggle({ caption, columns, rows }: { caption: string; columns: string[]; rows: (string | number)[][] }) {
+  return (
+    <details className="chart-table">
+      <summary>Show data as table</summary>
+      <div className="table-wrap">
+        <table className="table table-compact">
+          <caption className="sr-only">{caption}</caption>
+          <thead>
+            <tr>
+              {columns.map((c, i) => (
+                <th key={c} scope="col" className={i > 0 ? 'num' : undefined}>
+                  {c}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={i}>
+                {r.map((v, j) =>
+                  j === 0 ? (
+                    <th key={j} scope="row">
+                      {v}
+                    </th>
+                  ) : (
+                    <td key={j} className="num">
+                      {v}
+                    </td>
+                  ),
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
+
+export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="page-header">
+      <div>
+        <h1>{title}</h1>
+        {subtitle && <p className="muted">{subtitle}</p>}
+      </div>
+      {children && <div className="page-header-actions">{children}</div>}
+    </div>
+  );
+}

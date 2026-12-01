@@ -1,0 +1,70 @@
+import { useEffect } from 'react';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { AppShell } from './components/AppShell';
+import { useEffectiveTheme } from './components/theme';
+import { DataProvider, useData } from './data/DataContext';
+import { Bookings } from './pages/Bookings';
+import { Charges } from './pages/Charges';
+import { Cleaners } from './pages/Cleaners';
+import { Dashboard } from './pages/Dashboard';
+import { Insights } from './pages/Insights';
+import { Landing, NotFound } from './pages/Landing';
+import { Properties } from './pages/Properties';
+import { RecurringCharges } from './pages/RecurringCharges';
+import { Settings } from './pages/Settings';
+import { SyncedBookings } from './pages/SyncedBookings';
+import { Taxes } from './pages/Taxes';
+
+const TITLES: Record<string, string> = {
+  '/': 'Hostledger · Rental profit tracking',
+  '/app': 'Dashboard',
+  '/app/insights': 'Insights',
+  '/app/properties': 'Properties',
+  '/app/bookings': 'Bookings',
+  '/app/synced': 'Synced bookings',
+  '/app/cleaners': 'Cleaners',
+  '/app/charges': 'Charges',
+  '/app/recurring': 'Recurring charges',
+  '/app/taxes': 'Taxes',
+  '/app/settings': 'Settings',
+};
+
+function RouteEffects() {
+  const { pathname } = useLocation();
+  const { db } = useData();
+  useEffectiveTheme(db?.settings.theme ?? 'system');
+  useEffect(() => {
+    const t = TITLES[pathname.replace(/\/$/, '') || '/'];
+    document.title = t ? (pathname === '/' ? t : `${t} · Hostledger`) : 'Not found · Hostledger';
+    if (pathname.startsWith('/app')) document.getElementById('main')?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
+export function App() {
+  return (
+    <DataProvider>
+      <BrowserRouter>
+        <RouteEffects />
+        <Routes>
+          <Route path="/" element={<Landing />} />
+          <Route path="/app" element={<AppShell />}>
+            <Route index element={<Dashboard />} />
+            <Route path="insights" element={<Insights />} />
+            <Route path="properties" element={<Properties />} />
+            <Route path="bookings" element={<Bookings />} />
+            <Route path="synced" element={<SyncedBookings />} />
+            <Route path="cleaners" element={<Cleaners />} />
+            <Route path="charges" element={<Charges />} />
+            <Route path="recurring" element={<RecurringCharges />} />
+            <Route path="taxes" element={<Taxes />} />
+            <Route path="settings" element={<Settings />} />
+            <Route path="*" element={<NotFound />} />
+          </Route>
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </BrowserRouter>
+    </DataProvider>
+  );
+}
