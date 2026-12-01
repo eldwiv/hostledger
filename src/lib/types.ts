@@ -12,6 +12,8 @@ export interface Property {
   location: string;
   /** First night the property is available to book. Nights before this are not "available". */
   listedSince: ISODate | null;
+  /** Matches the "key" of feeds in the nightly iCal sync. Optional. */
+  syncKey?: string;
   source: RecordSource;
 }
 
@@ -101,6 +103,11 @@ export interface SyncedEvent {
   checkOut: ISODate;
   importedAt: string;
   state: 'pending' | 'accepted' | 'dismissed';
+  /** 'file' = manual .ics import; 'nightly' = encrypted nightly feed. */
+  origin?: 'file' | 'nightly';
+  channel?: Channel;
+  /** Summary looks like an owner block rather than a reservation. */
+  maybeBlock?: boolean;
 }
 
 export type TaxBasis = 'gross' | 'profit';
@@ -115,6 +122,19 @@ export interface Settings {
   workspaceName: string;
   userName: string;
   userEmail: string;
+  /** Passphrase for the encrypted nightly sync feed. Stays in this browser. */
+  syncPassphrase: string;
+  lastSync: SyncStatus | null;
+}
+
+export interface SyncStatus {
+  checkedAt: string;
+  /** When the nightly job generated the feed. */
+  generatedAt: string | null;
+  ok: boolean;
+  message: string;
+  feeds: { key: string; channel: Channel; ok: boolean; error?: string; eventCount: number }[];
+  added: number;
 }
 
 export interface Db {
@@ -137,6 +157,8 @@ export const DEFAULT_SETTINGS: Settings = {
   workspaceName: 'My workspace',
   userName: '',
   userEmail: '',
+  syncPassphrase: '',
+  lastSync: null,
 };
 
 export function emptyDb(): Db {

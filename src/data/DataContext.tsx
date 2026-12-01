@@ -2,7 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { addDays, localToday } from '../lib/dates';
 import { formatMoney } from '../lib/format';
 import { missingRecurringCharges } from '../lib/recurring';
-import type { Db, ISODate, Settings } from '../lib/types';
+import { decryptFeed, FEED_PATH, mergeFeed, WrongPassphraseError, type EncryptedFeed, type FeedPayload } from '../lib/syncFeed';
+import type { Db, ISODate, Settings, SyncStatus } from '../lib/types';
 import { buildDemoData } from './demo';
 import { loadDb, saveDb } from './storage';
 
@@ -22,6 +23,50 @@ interface DataApi {
   clearDemo: () => void;
   hasDemo: boolean;
   money: (v: number | null | undefined, opts?: { compact?: boolean }) => string;
+  /** Fetches the encrypted nightly feed and adds new stays to the review queue. */
+  syncNow: () => Promise<void>;
+  syncing: boolean;
+}
+
+/** Fetches and decrypts the nightly feed. Returns the payload, or a failed status. */
+export async function fetchSyncFeed(passphrase: string, fetchImpl: typeof fetch = fetch): Promise<{ payload: FeedPayload } | { error: string }> {
+  if (!passphrase) return { error: 'Enter your sync passphrase in Settings.' };
+  let res: Response;
+  try {
+    res = await fetchImpl(`${import.meta.env.BASE_URL}${FEED_PATH}`, { cache: 'no-store' });
+  } catch {
+    return { error: 'Could not reach the sync feed. Check your connection.' };
+  }
+  if (res.status === 404) return { error: 'No sync feed is published yet. Add the GitHub secrets and run the workflow.' };
+  if (!res.ok) return { error: `The sync feed returned HTTP ${res.status}.` };
+  try {
+    return { payload: await decryptFeed((await res.json()) as EncryptedFeed, passphrase) };
+  } catch (e) {
+    return { error: e instanceof WrongPassphraseError ? e.message : 'The sync feed could not be read.' };
+  }
+}
+
+/** Merges a feed into the workspace and records the outcome in settings.lastSync. */
+export function applySync(db: Db, result: { payload: FeedPayload } | { error: string }, nowIso: string): Db {
+  if ('error' in result) {
+    const status: SyncStatus = { checkedAt: nowIso, generatedAt: null, ok: false, message: result.error, feeds: [], added: 0 };
+    return { ...db, settings: { ...db.settings, lastSync: status } };
+  }
+  const { payload } = result;
+  const merged = mergeFeed(db, payload, nowIso);
+  const failed = payload.feeds.filter((f) => !f.ok).length;
+  const parts = [`${merged.added} new stay(s) added for review.`];
+  if (failed) parts.push(`${failed} calendar(s) failed on the last run.`);
+  if (merged.unmatchedKeys.length) parts.push(`No property has sync key: ${merged.unmatchedKeys.join(', ')}.`);
+  const status: SyncStatus = {
+    checkedAt: nowIso,
+    generatedAt: payload.generatedAt,
+    ok: failed === 0,
+    message: parts.join(' '),
+    feeds: payload.feeds,
+    added: merged.added,
+  };
+  return { ...merged.db, settings: { ...merged.db.settings, lastSync: status } };
 }
 
 const Ctx = createContext<DataApi | null>(null);
@@ -39,6 +84,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [db, setDb] = useState<Db | null>(null);
   const [today] = useState(() => localToday());
   const attempt = useRef(0);
+  const [syncing, setSyncing] = useState(false);
+  const autoSynced = useRef(false);
+  const dbRef = useRef<Db | null>(null);
+  dbRef.current = db;
 
   const load = useCallback(() => {
     const id = ++attempt.current;
@@ -121,6 +170,25 @@ export function DataProvider({ children }: { children: ReactNode }) {
     });
   }, [db, commit]);
 
+  const syncNow = useCallback(async () => {
+    const pass = dbRef.current?.settings.syncPassphrase ?? '';
+    setSyncing(true);
+    try {
+      const result = await fetchSyncFeed(pass);
+      // Merge into the latest state so edits made while fetching are kept.
+      update((d) => applySync(d, result, new Date().toISOString()));
+    } finally {
+      setSyncing(false);
+    }
+  }, [update]);
+
+  useEffect(() => {
+    if (status === 'ready' && !autoSynced.current && db?.settings.syncPassphrase) {
+      autoSynced.current = true;
+      void syncNow();
+    }
+  }, [status, db?.settings.syncPassphrase, syncNow]);
+
   const currency = db?.settings.currency ?? 'KES';
   const money = useCallback((v: number | null | undefined, opts?: { compact?: boolean }) => formatMoney(v, currency, opts), [currency]);
 
@@ -130,8 +198,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<DataApi>(
-    () => ({ status, error, db, today, retry: load, update, updateSettings, saveError, loadDemo, clearDemo, hasDemo, money }),
-    [status, error, db, today, load, update, updateSettings, saveError, loadDemo, clearDemo, hasDemo, money],
+    () => ({ status, error, db, today, retry: load, update, updateSettings, saveError, loadDemo, clearDemo, hasDemo, money, syncNow, syncing }),
+    [status, error, db, today, load, update, updateSettings, saveError, loadDemo, clearDemo, hasDemo, money, syncNow, syncing],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

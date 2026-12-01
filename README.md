@@ -16,8 +16,9 @@ There is no backend. The whole workspace is one JSON document in the browser's `
 loaded through an async API (`src/data/storage.ts`) so loading and error states are real. Data starts empty.
 "Load demo data" adds sample records tagged `source: 'demo'`; they show a **Demo** badge and a banner, and "Clear demo data" removes them.
 
-- No Airbnb or Booking.com sync exists. The Synced bookings page shows them as **Not connected**.
-- iCal **file** import (upload or paste `.ics`) is real: events go into a review queue and become bookings when accepted.
+- No direct Airbnb or Booking.com API connection exists. Their calendar exports (iCal) work through nightly sync or file import.
+- iCal **file** import (upload or paste `.ics`) puts events in a review queue; they become bookings when accepted.
+- **Nightly iCal sync** (below) does the same automatically every night.
 - No exchange-rate source: amounts are never converted; the currency selector sets the single workspace currency label.
 - Tax is an estimate: a user-set flat rate (default 0%) on gross revenue or on profit. Not tax advice.
 
@@ -39,6 +40,35 @@ when the denominator is 0 and render as "-".
 | Payables | Unpaid charges + estimated tax due (year-to-date estimate − "Tax payment" charges this year) |
 | Overdue | Unpaid charges past their due date |
 | Projected net position | Cash + receivable − payables |
+
+## Nightly iCal sync
+
+The GitHub Actions workflow (`.github/workflows/deploy.yml`) runs on every push **and nightly at 00:17 UTC (03:17 Nairobi)**.
+After building the site, `scripts/sync-ical.ts` fetches each calendar URL, keeps only check-in/check-out dates,
+a short summary and the channel (descriptions with reservation codes or phone digits are dropped, UIDs are hashed),
+encrypts the result (AES-GCM-256, key from PBKDF2-SHA256 with 310,000 iterations) and publishes it as `sync/feed.json`.
+The repo and site are public, so **the feed is never published unencrypted**. The app decrypts it in the browser with
+your passphrase and adds new stays to Synced bookings for review; nothing becomes a booking until you accept it (and add the amount).
+
+Setup:
+
+1. In the repo: Settings → Secrets and variables → Actions → New repository secret:
+   - `ICAL_FEEDS`: a JSON array, one entry per calendar. Several calendars can share a key (e.g. Airbnb + Booking.com for one unit):
+     ```json
+     [
+       { "key": "unit-a", "channel": "airbnb", "url": "https://www.airbnb.com/calendar/ical/....ics?s=..." },
+       { "key": "unit-a", "channel": "booking", "url": "https://ical.booking.com/v1/export?t=..." }
+     ]
+     ```
+     `channel` is one of `airbnb`, `booking`, `direct`, `other`. Treat the URLs as secrets: anyone with one can read that calendar.
+   - `SYNC_PASSPHRASE`: at least 16 characters (a long random phrase).
+2. Actions → "Deploy to GitHub Pages" → Run workflow (or wait for the night run).
+3. In the app: set each property's **Sync key** to its `key`, then Settings → Calendar sync → enter the same passphrase.
+   The app checks the feed whenever it opens, and on "Check now".
+
+Notes: summaries like "Not available" or "Closed" are flagged "Looks like a block". Booking.com may label real reservations this
+way, so review rather than dismiss automatically. GitHub disables scheduled workflows in public repos after 60 days with no
+repository activity; re-enable it from the Actions tab if that happens. Events that ended more than 60 days ago are not included.
 
 ## Scripts
 

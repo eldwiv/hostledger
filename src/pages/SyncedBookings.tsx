@@ -9,12 +9,59 @@ import { parseIcal } from '../lib/ical';
 import { bookingNights } from '../lib/metrics';
 import type { SyncedEvent } from '../lib/types';
 import { BookingForm } from './Bookings';
+import { CHANNEL_LABEL } from '../lib/labels';
 
 const CHANNELS = [
-  { name: 'Airbnb', note: 'No Airbnb API connection exists in this app.' },
-  { name: 'Booking.com', note: 'No Booking.com connection exists in this app.' },
-  { name: 'iCal URL (live)', note: 'Live calendar URLs need a server to fetch them; not built yet. Use file import below.' },
+  { name: 'Airbnb API', note: 'No direct Airbnb connection. Use its calendar export (iCal) with nightly sync.' },
+  { name: 'Booking.com API', note: 'No direct Booking.com connection. Use its calendar export (iCal) with nightly sync.' },
 ];
+
+function NightlySyncCard() {
+  const db = useReadyDb();
+  const { syncNow, syncing } = useData();
+  const last = db.settings.lastSync;
+  const configured = !!db.settings.syncPassphrase;
+  const fmt = (iso: string) => new Date(iso).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' });
+  let badge = <Badge>Not set up</Badge>;
+  if (configured && last?.generatedAt) badge = last.ok ? <Badge tone="good">Connected</Badge> : <Badge tone="warn">Partly failing</Badge>;
+  else if (configured && last) badge = <Badge tone="bad">Error</Badge>;
+  return (
+    <div className="card channel">
+      <div className="row-between">
+        <h2 className="h3">Nightly iCal sync</h2>
+        {badge}
+      </div>
+      {!configured ? (
+        <p className="muted small">
+          Fetches your channel calendars every night. Set it up in <Link to="/app/settings">Settings → Calendar sync</Link>.
+        </p>
+      ) : (
+        <>
+          {last?.generatedAt && <p className="small">Calendars fetched {fmt(last.generatedAt)}</p>}
+          {last && (
+            <p className="muted small" role="status">
+              {last.message} <span className="block">Checked {fmt(last.checkedAt)}</span>
+            </p>
+          )}
+          {last && last.feeds.length > 0 && (
+            <ul className="feed-list small">
+              {last.feeds.map((f, i) => (
+                <li key={i}>
+                  {f.key} · {CHANNEL_LABEL[f.channel] ?? f.channel}: {f.ok ? `${f.eventCount} event(s)` : <span className="neg">failed ({f.error})</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div>
+            <button type="button" className="btn btn-sm" onClick={() => void syncNow()} disabled={syncing}>
+              {syncing ? 'Checking…' : 'Check for new stays'}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 
 export function SyncedBookings() {
   const db = useReadyDb();
@@ -47,6 +94,7 @@ export function SyncedBookings() {
           checkOut: e.end,
           importedAt: now,
           state: 'pending' as const,
+          origin: 'file' as const,
         })),
       ],
     }));
@@ -72,6 +120,7 @@ export function SyncedBookings() {
             <p className="muted small">{c.note}</p>
           </div>
         ))}
+        <NightlySyncCard />
       </div>
 
       <Panel title="Import an iCal file" info="Export the calendar (.ics) from your channel and import it here. Events become pending items; you add the amount when you accept each one.">
@@ -140,7 +189,8 @@ export function SyncedBookings() {
                 {pending.map((s) => (
                   <tr key={s.id}>
                     <th scope="row">
-                      {s.summary || 'Untitled event'} {overlaps(s) && <Badge tone="warn">Overlaps a booking</Badge>}
+                      {s.summary || 'Untitled event'} <Badge tone="info">{s.origin === 'nightly' ? 'Nightly sync' : 'File import'}</Badge>{' '}
+                      {s.maybeBlock && <Badge>Looks like a block</Badge>} {overlaps(s) && <Badge tone="warn">Overlaps a booking</Badge>}
                     </th>
                     <td>{propName(s.propertyId)}</td>
                     <td>{formatDate(s.checkIn)}</td>
@@ -167,7 +217,7 @@ export function SyncedBookings() {
           <BookingForm
             db={db}
             submitLabel="Create booking"
-            initial={{ propertyId: accepting.propertyId, checkIn: accepting.checkIn, checkOut: accepting.checkOut, notes: accepting.summary, source: 'ical', channel: 'other' }}
+            initial={{ propertyId: accepting.propertyId, checkIn: accepting.checkIn, checkOut: accepting.checkOut, notes: accepting.summary, source: 'ical', channel: accepting.channel ?? 'other' }}
             onCancel={() => setAccepting(null)}
             onSave={(b) => {
               update((d) => ({

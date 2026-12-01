@@ -3,6 +3,9 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+  schedule:
+    # Nightly calendar sync: 00:17 UTC = 03:17 in Nairobi (UTC+3).
+    - cron: '17 0 * * *'
   workflow_dispatch:
 
 permissions:
@@ -32,6 +35,12 @@ jobs:
           BASE_PATH: /${{ github.event.repository.name }}/
       # SPA fallback: Pages serves 404.html for deep links like /app/bookings.
       - run: cp dist/index.html dist/404.html && touch dist/.nojekyll
+      # Fetches iCal URLs and writes an encrypted dist/sync/feed.json. Skips (without failing) if secrets are unset.
+      - name: Sync calendars
+        run: npx tsx scripts/sync-ical.ts dist
+        env:
+          ICAL_FEEDS: ${{ secrets.ICAL_FEEDS }}
+          SYNC_PASSPHRASE: ${{ secrets.SYNC_PASSPHRASE }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

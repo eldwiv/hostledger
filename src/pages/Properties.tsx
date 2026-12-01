@@ -146,6 +146,7 @@ function PropertyForm({ initial, onSave, onCancel }: { initial: Property | null;
   const [name, setName] = useState(initial?.name ?? '');
   const [location, setLocation] = useState(initial?.location ?? '');
   const [listedSince, setListedSince] = useState(initial?.listedSince ?? '');
+  const [syncKey, setSyncKey] = useState(initial?.syncKey ?? '');
   return (
     <form
       onSubmit={(e) => {
@@ -156,6 +157,7 @@ function PropertyForm({ initial, onSave, onCancel }: { initial: Property | null;
           name: name.trim(),
           location: location.trim(),
           listedSince: listedSince || null,
+          syncKey: syncKey.trim().toLowerCase() || undefined,
           source: initial?.source ?? 'manual',
         });
       }}
@@ -168,6 +170,9 @@ function PropertyForm({ initial, onSave, onCancel }: { initial: Property | null;
       </Field>
       <Field label="Listed since (optional)" htmlFor="p-since" hint="Nights before this date don't count as available when calculating occupancy.">
         <input id="p-since" type="date" value={listedSince} onChange={(e) => setListedSince(e.target.value)} />
+      </Field>
+      <Field label="Sync key (optional)" htmlFor="p-sync" hint={`Must match the "key" of this unit's calendars in the ICAL_FEEDS secret, e.g. "unit-a".`}>
+        <input id="p-sync" value={syncKey} onChange={(e) => setSyncKey(e.target.value)} autoComplete="off" />
       </Field>
       <div className="form-actions">
         <button type="button" className="btn" onClick={onCancel}>

@@ -824,6 +824,7 @@ h2.kpi-label {
 .channel {
   display: grid;
   gap: 6px;
+  align-content: start;
 }
 .settings-grid {
   display: grid;
@@ -1321,4 +1322,9 @@ h2.kpi-label {
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+.feed-list {
+  margin: 0;
+  padding-left: 18px;
 }

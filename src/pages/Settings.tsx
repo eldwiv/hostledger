@@ -5,6 +5,66 @@ import { useData, useReadyDb } from '../data/DataContext';
 import { getSimulateMode, setSimulateMode, STORAGE_KEY } from '../data/storage';
 import { CURRENCIES } from '../lib/format';
 import { emptyDb, type ThemePref } from '../lib/types';
+import { MIN_PASSPHRASE } from '../lib/syncFeed';
+
+function SyncPanel() {
+  const db = useReadyDb();
+  const { updateSettings, syncNow, syncing } = useData();
+  const [pass, setPass] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const keyed = db.properties.filter((p) => p.syncKey);
+  const configured = !!db.settings.syncPassphrase;
+  return (
+    <Panel
+      title="Calendar sync"
+      info="A scheduled GitHub Action fetches your iCal URLs every night and publishes them encrypted. This browser decrypts them with your passphrase."
+    >
+      <p className="muted small">
+        Status: {configured ? 'passphrase saved in this browser' : 'not set up'}. {keyed.length} of {db.properties.length} properties have a sync key (set it on
+        each property). Setup steps are in the README.
+      </p>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (pass.length < MIN_PASSPHRASE) return setErr(`Use at least ${MIN_PASSPHRASE} characters, the same as the SYNC_PASSPHRASE secret.`);
+          setErr(null);
+          updateSettings({ syncPassphrase: pass });
+          setPass('');
+          setTimeout(() => void syncNow(), 0);
+        }}
+      >
+        <Field label={configured ? 'Replace sync passphrase' : 'Sync passphrase'} htmlFor="s-sync" hint="Stored only in this browser. Never shared.">
+          <input id="s-sync" type="password" autoComplete="off" value={pass} onChange={(e) => setPass(e.target.value)} />
+        </Field>
+        {err && (
+          <p className="form-error" role="alert">
+            {err}
+          </p>
+        )}
+        <div className="form-actions">
+          {configured && (
+            <button type="button" className="btn" onClick={() => updateSettings({ syncPassphrase: '', lastSync: null })}>
+              Forget passphrase
+            </button>
+          )}
+          {configured && (
+            <button type="button" className="btn" disabled={syncing} onClick={() => void syncNow()}>
+              {syncing ? 'Checking…' : 'Check now'}
+            </button>
+          )}
+          <button type="submit" className="btn btn-primary">
+            Save passphrase
+          </button>
+        </div>
+      </form>
+      {db.settings.lastSync && (
+        <p className={`small ${db.settings.lastSync.ok ? '' : 'neg'}`} role="status">
+          Last check: {db.settings.lastSync.message}
+        </p>
+      )}
+    </Panel>
+  );
+}
 
 export function Settings() {
   const db = useReadyDb();
@@ -98,6 +158,8 @@ export function Settings() {
             </select>
           </Field>
         </Panel>
+
+        <SyncPanel />
 
         <Panel title="Data">
           <p className="muted small">Your data lives in this browser's local storage (key “{STORAGE_KEY}”). Clearing site data deletes it.</p>
