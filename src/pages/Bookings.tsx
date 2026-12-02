@@ -11,6 +11,9 @@ import { CHANNEL_LABEL, PAYMENT_METHOD_LABEL, SOURCE_LABEL } from '../lib/labels
 import { bookingNights, isReceived } from '../lib/metrics';
 import type { Booking, Channel, Db, PaymentMethod } from '../lib/types';
 import { useNewParam } from './Properties';
+import { BookingCalendar } from '../components/BookingCalendar';
+import { Segmented } from '../components/Segmented';
+import { oneOf, useLocalState } from '../components/useLocalState';
 
 export function Bookings() {
   const db = useReadyDb();
@@ -21,6 +24,10 @@ export function Bookings() {
   const [property, setProperty] = useState('all');
   const [when, setWhen] = useState<'all' | 'upcoming' | 'past'>('all');
   const [q, setQ] = useState('');
+  const [view, setView] = useLocalState<'list' | 'calendar'>('bookings-view', 'list', oneOf(['list', 'calendar'] as const));
+  const [calUnitPick, setCalUnit] = useState<string | null>(null);
+  // Prefilled new booking from the calendar (same form and same records as "Add booking").
+  const [prefill, setPrefill] = useState<Partial<Booking> | null>(null);
 
   const list = useMemo(() => {
     return db.bookings
@@ -37,8 +44,18 @@ export function Bookings() {
   const close = () => {
     setAdding(false);
     setEditing(null);
+    setPrefill(null);
     clearNew();
   };
+  const removeBooking = (b: Booking) => {
+    if (window.confirm('Delete this booking?')) update((d) => ({ ...d, bookings: d.bookings.filter((x) => x.id !== b.id) }));
+  };
+  const calUnit =
+    calUnitPick && db.properties.some((p) => p.id === calUnitPick)
+      ? calUnitPick
+      : property !== 'all' && db.properties.some((p) => p.id === property)
+        ? property
+        : (db.properties[0]?.id ?? '');
 
   if (db.properties.length === 0) {
     return (
@@ -60,31 +77,44 @@ export function Bookings() {
           Add booking
         </button>
       </PageHeader>
-      <div className="filters" role="group" aria-label="Filter bookings">
-        <div className="field-inline">
-          <label htmlFor="bf-prop">Property</label>
-          <select id="bf-prop" className="select" value={property} onChange={(e) => setProperty(e.target.value)}>
-            <option value="all">All properties</option>
-            {db.properties.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field-inline">
-          <label htmlFor="bf-when">Show</label>
-          <select id="bf-when" className="select" value={when} onChange={(e) => setWhen(e.target.value as typeof when)}>
-            <option value="all">All stays</option>
-            <option value="upcoming">Current & upcoming</option>
-            <option value="past">Completed</option>
-          </select>
-        </div>
-        <div className="field-inline">
-          <label htmlFor="bf-q">Guest or payment reference</label>
-          <input id="bf-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. name or M-Pesa code" />
-        </div>
+      <div className="row-gap">
+        <Segmented
+          label="Bookings view"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'list', label: 'List' },
+            { value: 'calendar', label: 'Calendar' },
+          ]}
+        />
       </div>
+      {view === 'list' && (
+        <div className="filters" role="group" aria-label="Filter bookings">
+          <div className="field-inline">
+            <label htmlFor="bf-prop">Property</label>
+            <select id="bf-prop" className="select" value={property} onChange={(e) => setProperty(e.target.value)}>
+              <option value="all">All properties</option>
+              {db.properties.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field-inline">
+            <label htmlFor="bf-when">Show</label>
+            <select id="bf-when" className="select" value={when} onChange={(e) => setWhen(e.target.value as typeof when)}>
+              <option value="all">All stays</option>
+              <option value="upcoming">Current & upcoming</option>
+              <option value="past">Completed</option>
+            </select>
+          </div>
+          <div className="field-inline">
+            <label htmlFor="bf-q">Guest or payment reference</label>
+            <input id="bf-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. name or M-Pesa code" />
+          </div>
+        </div>
+      )}
       {conflicts.length > 0 && (
         <div className="banner banner-warn conflicts" role="status">
           <div>
@@ -102,7 +132,18 @@ export function Bookings() {
           </div>
         </div>
       )}
-      {list.length === 0 ? (
+      {view === 'calendar' ? (
+        <BookingCalendar
+          db={db}
+          today={today}
+          money={money}
+          unitId={calUnit}
+          onUnitChange={setCalUnit}
+          onAdd={(b) => setPrefill(b)}
+          onEdit={(b) => setEditing(b)}
+          onDelete={removeBooking}
+        />
+      ) : list.length === 0 ? (
         <div className="card">
           <EmptyState
             title={db.bookings.length ? 'No bookings match these filters' : 'No bookings yet'}
@@ -179,9 +220,7 @@ export function Bookings() {
                     <button
                       type="button"
                       className="btn btn-sm btn-danger"
-                      onClick={() => {
-                        if (window.confirm('Delete this booking?')) update((d) => ({ ...d, bookings: d.bookings.filter((x) => x.id !== b.id) }));
-                      }}
+                      onClick={() => removeBooking(b)}
                     >
                       Delete<span className="sr-only"> booking for {b.guestName || 'guest'}</span>
                     </button>
@@ -193,10 +232,10 @@ export function Bookings() {
           <p className="muted small table-note">A payout counts as received once checkout has passed, or earlier if you mark it received.</p>
         </div>
       )}
-      <Modal title={editing ? 'Edit booking' : 'Add booking'} open={adding || !!editing} onClose={close}>
+      <Modal title={editing ? 'Edit booking' : 'Add booking'} open={adding || !!editing || !!prefill} onClose={close}>
         <BookingForm
           db={db}
-          initial={editing}
+          initial={editing ?? prefill}
           onCancel={close}
           onSave={(b) => {
             update((d) => ({ ...d, bookings: editing ? d.bookings.map((x) => (x.id === b.id ? b : x)) : [...d.bookings, b] }));
