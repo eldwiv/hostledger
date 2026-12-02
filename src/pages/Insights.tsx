@@ -34,7 +34,7 @@ export function Insights() {
     const inRange = db.bookings.filter((b) => b.checkIn >= range.start && b.checkIn < range.end);
     const confirmed = inRange.filter((b) => b.status === 'confirmed');
     const channels = new Map<Channel, number>();
-    // "Direct (other)" bookings (stored channel 'other') count as direct.
+    // "Referral (Agent)" bookings (stored channel 'other') count as direct.
     for (const b of db.bookings.filter((x) => x.status === 'confirmed')) {
       const ch: Channel = b.channel === 'other' ? 'direct' : b.channel;
       channels.set(ch, (channels.get(ch) ?? 0) + revenueInRange(b, range));
@@ -134,7 +134,7 @@ export function Insights() {
                   return (
                     <li key={ch}>
                       <div className="bar-list-row">
-                        <span>{ch === 'direct' && data.hasOther ? 'Direct, incl. Direct (other)' : CHANNEL_LABEL[ch]}</span>
+                        <span>{ch === 'direct' && data.hasOther ? 'Direct, incl. Referral (Agent)' : CHANNEL_LABEL[ch]}</span>
                         <span className="num">
                           {money(v)} <span className="muted">· {formatPct(share, 0)}</span>
                         </span>
