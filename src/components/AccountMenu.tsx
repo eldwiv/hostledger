@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAccount } from '../auth/AuthGate';
 import { useData } from '../data/DataContext';
 
 /** Menu button pattern: Enter/Space/ArrowDown opens, arrows move, Escape closes and returns focus. */
@@ -10,9 +11,10 @@ export function AccountMenu() {
   const menu = useRef<HTMLUListElement>(null);
   const id = useId();
   const navigate = useNavigate();
+  const account = useAccount();
 
-  const name = db?.settings.userName || 'Local user';
-  const email = db?.settings.userEmail || 'No email set';
+  const name = db?.settings.userName || account?.name || (account ? 'Your account' : 'Local user');
+  const email = account ? account.email : db?.settings.userEmail || 'No email set';
   const initials = name
     .split(/\s+/)
     .map((w) => w[0])
@@ -24,6 +26,7 @@ export function AccountMenu() {
     { label: 'Profile & settings', run: () => navigate('/app/settings') },
     hasDemo ? { label: 'Clear demo data', run: clearDemo } : { label: 'Load demo data', run: loadDemo },
     { label: 'HostLedger home page', run: () => window.location.assign(import.meta.env.BASE_URL) },
+    ...(account ? [{ label: 'Sign out', run: () => void account.signOut() }] : []),
   ];
 
   useEffect(() => {

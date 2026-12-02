@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useAccount } from '../auth/AuthGate';
 import { Field } from '../components/Modal';
 import { PageHeader, Panel } from '../components/Panels';
 import { useData, useReadyDb } from '../data/DataContext';
@@ -6,6 +7,7 @@ import { getSimulateMode, setSimulateMode, STORAGE_KEY } from '../data/storage';
 import { CURRENCIES } from '../lib/format';
 import { emptyDb, type ThemePref } from '../lib/types';
 import { MIN_PASSPHRASE } from '../lib/syncFeed';
+import { ImportPanel } from './ImportPanel';
 
 function BookingSettingsPanel() {
   const db = useReadyDb();
@@ -111,13 +113,14 @@ function SyncPanel() {
   const [err, setErr] = useState<string | null>(null);
   const keyed = db.properties.filter((p) => p.syncKey);
   const configured = !!db.settings.syncPassphrase;
+  const where = useAccount() ? 'on this device' : 'in this browser';
   return (
     <Panel
       title="Calendar sync"
       info="A scheduled GitHub Action fetches your iCal URLs every night and publishes them encrypted. This browser decrypts them with your passphrase."
     >
       <p className="muted small">
-        Status: {configured ? 'passphrase saved in this browser' : 'not set up'}. {keyed.length} of {db.properties.length} properties have a sync key (set it on
+        Status: {configured ? `passphrase saved ${where}` : 'not set up'}. {keyed.length} of {db.properties.length} properties have a sync key (set it on
         each property). Setup steps are in the README.
       </p>
       <form
@@ -130,7 +133,7 @@ function SyncPanel() {
           setTimeout(() => void syncNow(), 0);
         }}
       >
-        <Field label={configured ? 'Replace sync passphrase' : 'Sync passphrase'} htmlFor="s-sync" hint="Stored only in this browser. Never shared.">
+        <Field label={configured ? 'Replace sync passphrase' : 'Sync passphrase'} htmlFor="s-sync" hint={`Stored only ${where}. Never sent to your account or shared.`}>
           <input id="s-sync" type="password" autoComplete="off" value={pass} onChange={(e) => setPass(e.target.value)} />
         </Field>
         {err && (
@@ -170,6 +173,7 @@ export function Settings() {
   const [profile, setProfile] = useState({ workspaceName: s.workspaceName, userName: s.userName, userEmail: s.userEmail });
   const [saved, setSaved] = useState(false);
   const [sim, setSim] = useState(getSimulateMode());
+  const account = useAccount();
 
   const exportJson = () => {
     const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
@@ -182,7 +186,10 @@ export function Settings() {
 
   return (
     <div className="page">
-      <PageHeader title="Settings" subtitle="Workspace, display and estimate preferences. Everything is stored in this browser." />
+      <PageHeader
+        title="Settings"
+        subtitle={`Workspace, display and estimate preferences. ${account ? 'Saved to your HostLedger account.' : 'Everything is stored in this browser.'}`}
+      />
       <div className="settings-grid">
         <Panel title="Workspace & profile">
           <form
@@ -195,10 +202,10 @@ export function Settings() {
             <Field label="Workspace name" htmlFor="s-ws">
               <input id="s-ws" value={profile.workspaceName} onChange={(e) => (setSaved(false), setProfile({ ...profile, workspaceName: e.target.value }))} />
             </Field>
-            <Field label="Your name" htmlFor="s-name" hint="Shown in the account menu. There are no accounts or sign-in yet.">
+            <Field label="Your name" htmlFor="s-name" hint={account ? 'Shown in the account menu.' : 'Shown in the account menu. There are no accounts or sign-in yet.'}>
               <input id="s-name" value={profile.userName} onChange={(e) => (setSaved(false), setProfile({ ...profile, userName: e.target.value }))} />
             </Field>
-            <Field label="Email" htmlFor="s-email">
+            <Field label="Email" htmlFor="s-email" hint={account ? `You sign in with ${account.email}. This field does not change that.` : undefined}>
               <input id="s-email" type="email" value={profile.userEmail} onChange={(e) => (setSaved(false), setProfile({ ...profile, userEmail: e.target.value }))} />
             </Field>
             <div className="form-actions">
@@ -263,7 +270,11 @@ export function Settings() {
         <SyncPanel />
 
         <Panel title="Data">
-          <p className="muted small">Your data lives in this browser's local storage (key “{STORAGE_KEY}”). Clearing site data deletes it.</p>
+          <p className="muted small">
+            {account
+              ? 'Your data is saved to your HostLedger account. Export JSON downloads a copy to this device.'
+              : `Your data lives in this browser's local storage (key “${STORAGE_KEY}”). Clearing site data deletes it.`}
+          </p>
           <div className="row-gap">
             {hasDemo ? (
               <button type="button" className="btn" onClick={clearDemo}>
@@ -281,13 +292,16 @@ export function Settings() {
               type="button"
               className="btn btn-danger"
               onClick={() => {
-                if (window.confirm('Delete ALL properties, bookings, charges, cleaners and settings in this browser? This cannot be undone.')) update(() => emptyDb());
+                const where = account ? 'in your HostLedger account' : 'in this browser';
+                if (window.confirm(`Delete ALL properties, bookings, charges, cleaners and settings ${where}? This cannot be undone.`)) update(() => emptyDb());
               }}
             >
               Delete all data
             </button>
           </div>
         </Panel>
+
+        {account && <ImportPanel />}
 
         <Panel title="Testing" info="Lets you check the error and retry states without breaking anything.">
           <div className="checkbox">

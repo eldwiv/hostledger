@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { AuthGate } from './auth/AuthGate';
 import { AppShell } from './components/AppShell';
 import { useEffectiveTheme } from './components/theme';
 import { DataProvider, useData } from './data/DataContext';
@@ -50,32 +51,34 @@ function RouteEffects() {
 
 export function App() {
   return (
-    <DataProvider>
-      <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}>
-        <RouteEffects />
-        <Routes>
-          <Route path="/" element={<GoHome />} />
-          <Route path="/app" element={<AppShell />}>
-            <Route index element={<Dashboard />} />
-            <Route path="insights" element={<Insights />} />
-            <Route path="properties" element={<Properties />} />
-            <Route path="properties/:id/statement" element={<Statement />} />
-            <Route path="bookings" element={<Bookings />} />
-            <Route path="synced" element={<SyncedBookings />} />
-            <Route path="cleaners" element={<Cleaners />} />
-            <Route path="charges" element={<Charges />} />
-            <Route path="invoices" element={<Invoices />} />
-            <Route path="invoices/new" element={<InvoiceEditor />} />
-            <Route path="invoices/:id/edit" element={<InvoiceEditor />} />
-            <Route path="invoices/:id" element={<InvoiceDetail />} />
-            <Route path="recurring" element={<RecurringCharges />} />
-            <Route path="taxes" element={<Taxes />} />
-            <Route path="settings" element={<Settings />} />
+    <AuthGate>
+      <DataProvider>
+        <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}>
+          <RouteEffects />
+          <Routes>
+            <Route path="/" element={<GoHome />} />
+            <Route path="/app" element={<AppShell />}>
+              <Route index element={<Dashboard />} />
+              <Route path="insights" element={<Insights />} />
+              <Route path="properties" element={<Properties />} />
+              <Route path="properties/:id/statement" element={<Statement />} />
+              <Route path="bookings" element={<Bookings />} />
+              <Route path="synced" element={<SyncedBookings />} />
+              <Route path="cleaners" element={<Cleaners />} />
+              <Route path="charges" element={<Charges />} />
+              <Route path="invoices" element={<Invoices />} />
+              <Route path="invoices/new" element={<InvoiceEditor />} />
+              <Route path="invoices/:id/edit" element={<InvoiceEditor />} />
+              <Route path="invoices/:id" element={<InvoiceDetail />} />
+              <Route path="recurring" element={<RecurringCharges />} />
+              <Route path="taxes" element={<Taxes />} />
+              <Route path="settings" element={<Settings />} />
+              <Route path="*" element={<NotFound />} />
+            </Route>
             <Route path="*" element={<NotFound />} />
-          </Route>
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </BrowserRouter>
-    </DataProvider>
+          </Routes>
+        </BrowserRouter>
+      </DataProvider>
+    </AuthGate>
   );
 }

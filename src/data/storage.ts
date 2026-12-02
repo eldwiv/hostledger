@@ -1,9 +1,13 @@
-import { emptyDb, DEFAULT_SETTINGS, type Db } from '../lib/types';
+import type { Db } from '../lib/types';
+import { migrate } from './migrate';
+import { SaveError, type Store } from './store';
+
+export { migrate };
 
 /**
- * Local persistence: the whole workspace is one JSON document in localStorage.
- * There is no backend. The async API (with a short delay) mirrors what a remote
- * data source would look like, so loading and error states are real.
+ * Persistence. By default the whole workspace is one JSON document in localStorage, as before.
+ * With host accounts switched on (src/data/accounts.ts), the sign-in gate swaps in the account store
+ * (src/data/remoteStore.ts) and the same loadDb / saveDb calls go to the server instead.
  */
 export const STORAGE_KEY = 'hostledger:v1';
 const FAIL_KEY = 'hostledger:simulate-error';
@@ -37,33 +41,46 @@ export function setSimulateMode(mode: SimulateMode) {
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export function migrate(raw: unknown): Db {
-  const base = emptyDb();
-  if (!raw || typeof raw !== 'object') return base;
-  const r = raw as Partial<Db>;
-  return {
-    ...base,
-    ...r,
-    version: 1,
-    settings: {
-      ...DEFAULT_SETTINGS,
-      ...(r.settings ?? {}),
-      invoice: { ...DEFAULT_SETTINGS.invoice, ...(r.settings?.invoice ?? {}) },
-    },
-  };
+/** Today's behaviour: the workspace is one JSON document in this browser's localStorage. */
+export const browserStore: Store = {
+  kind: 'browser',
+  async load() {
+    await delay(350);
+    const text = localStorage.getItem(STORAGE_KEY);
+    return migrate(text ? JSON.parse(text) : null);
+  },
+  async save(db) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    } catch {
+      throw new SaveError('Changes could not be saved to this browser (storage may be full or blocked).');
+    }
+  },
+  retry: async () => undefined,
+  hasUnsaved: () => false,
+};
+
+let store: Store = browserStore;
+
+/** Set by the sign-in gate when host accounts are on; null goes back to this browser's storage. */
+export function setStore(next: Store | null) {
+  store = next ?? browserStore;
+}
+
+export function currentStore(): Store {
+  return store;
 }
 
 export async function loadDb(): Promise<Db> {
-  await delay(350);
   const mode = getSimulateMode();
   if (mode !== 'off') {
+    await delay(350);
     if (mode === 'once') setSimulateMode('off');
     throw new Error('Simulated failure: the data source did not respond.');
   }
-  const text = localStorage.getItem(STORAGE_KEY);
-  return migrate(text ? JSON.parse(text) : null);
+  return store.load();
 }
 
-export function saveDb(db: Db): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+export function saveDb(db: Db): Promise<void> {
+  return store.save(db);
 }

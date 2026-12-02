@@ -6,6 +6,7 @@ import { assignReceiptNumbers, migratePayments, syncBookingInvoices } from '../l
 import { decryptFeed, FEED_PATH, mergeFeed, WrongPassphraseError, type EncryptedFeed, type FeedPayload } from '../lib/syncFeed';
 import type { Db, ISODate, Settings, SyncStatus } from '../lib/types';
 import { buildDemoData } from './demo';
+import { SaveError } from './store';
 import { loadDb, saveDb } from './storage';
 
 type Status = 'loading' | 'error' | 'ready';
@@ -102,11 +103,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
         // Receipt numbers are permanent per payment; invoices made from bookings follow them.
         const next = syncBookingInvoices(assignReceiptNumbers(withRecurring(migrated.db, today), today), new Date().toISOString(), today);
         if (migrated.changed) {
-          try {
-            saveDb(next);
-          } catch {
-            /* shown on the next save attempt */
-          }
+          // A failure is shown on the next save attempt.
+          saveDb(next).catch(() => undefined);
         }
         setDb(next);
         setStatus('ready');
@@ -120,15 +118,21 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   useEffect(load, [load]);
 
-  const commit = useCallback((next: Db) => {
-    setDb(next);
-    try {
-      saveDb(next);
-      setSaveError(null);
-    } catch {
-      setSaveError('Changes could not be saved to this browser (storage may be full or blocked).');
-    }
+  /** Saves in the background; the banner shows the latest failure and clears on the next success. */
+  const persist = useCallback((next: Db) => {
+    saveDb(next).then(
+      () => setSaveError(null),
+      (e: unknown) => setSaveError(e instanceof SaveError ? e.message : 'Changes could not be saved.'),
+    );
   }, []);
+
+  const commit = useCallback(
+    (next: Db) => {
+      setDb(next);
+      persist(next);
+    },
+    [persist],
+  );
 
   const update = useCallback(
     (fn: (db: Db) => Db) => {
@@ -136,16 +140,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
         if (!cur) return cur;
         // Invoices created from a booking follow its payments.
         const next = syncBookingInvoices(assignReceiptNumbers(withRecurring(fn(cur), today), today), new Date().toISOString(), today);
-        try {
-          saveDb(next);
-          setSaveError(null);
-        } catch {
-          setSaveError('Changes could not be saved to this browser (storage may be full or blocked).');
-        }
+        persist(next);
         return next;
       });
     },
-    [today],
+    [today, persist],
   );
 
   const updateSettings = useCallback((patch: Partial<Settings>) => update((d) => ({ ...d, settings: { ...d.settings, ...patch } })), [update]);
