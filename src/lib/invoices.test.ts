@@ -20,7 +20,7 @@ import {
   whatsappNumber,
   type Result,
 } from './invoices';
-import { formatMinor, lineTotal, minorToInput, parseMoney } from './money';
+import { formatMinor, formatMinorPlain, lineTotal, minorToInput, parseMoney } from './money';
 import { emptyDb, type Db, type Invoice } from './types';
 
 const T = '2026-12-01';
@@ -60,6 +60,9 @@ describe('money', () => {
   it('formats and multiplies exactly', () => {
     expect(formatMinor(123405, 'KES')).toBe('KES 1,234.05');
     expect(formatMinor(-5, 'USD')).toBe('-USD 0.05');
+    expect(formatMinorPlain(12600000, 'KES')).toBe('126,000.00');
+    expect(formatMinorPlain(-5, 'USD')).toBe('-0.05');
+    expect(formatMinorPlain(1500, 'UGX')).toBe('1,500');
     expect(lineTotal(1.5, 333)).toBe(500); // 499.5 rounds half away from zero
     expect(lineTotal(0.1, 30)).toBe(3);
   });

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { canSharePdf, downloadBytes, sharePdf } from '../components/download';
 import { DeliveryBadge, InvoiceStatusBadge } from '../components/InvoiceBits';
+import { InvoiceDocument } from '../components/InvoiceDocument';
 import { Field, Modal } from '../components/Modal';
 import { PageHeader, Panel } from '../components/Panels';
 import { EmptyState } from '../components/States';
@@ -10,7 +11,6 @@ import { formatDate } from '../lib/dates';
 import { newId } from '../lib/format';
 import { renderInvoicePdf, renderReceiptPdf, balanceAfter } from '../lib/invoicePdf';
 import {
-  amountPaid,
   balanceDue,
   changeDueDate,
   invoiceTotal,
@@ -27,7 +27,7 @@ import {
   type Result,
 } from '../lib/invoices';
 import { PAYMENT_METHOD_LABEL } from '../lib/labels';
-import { formatMinor, lineTotal, minorToInput, parseMoney } from '../lib/money';
+import { formatMinor, minorToInput, parseMoney } from '../lib/money';
 import type { Db, DeliveryChannel, Invoice, InvoicePayment } from '../lib/types';
 
 type Dialog = null | 'issue' | 'send' | 'payment' | 'void' | 'failed' | 'due' | { remove: InvoicePayment };
@@ -66,10 +66,7 @@ export function InvoiceDetail() {
     return null;
   };
   const at = () => new Date().toISOString();
-  const total = invoiceTotal(inv);
   const balance = balanceDue(inv);
-  const propName = inv.propertyId ? db.properties.find((p) => p.id === inv.propertyId)?.name : null;
-  const booking = inv.bookingId ? db.bookings.find((b) => b.id === inv.bookingId) : null;
 
   return (
     <div className="page">
@@ -172,104 +169,7 @@ export function InvoiceDetail() {
       )}
 
       <div className="detail-grid">
-        <article className="card invoice-doc" aria-label="Invoice document">
-          <header className="statement-head">
-            <div>
-              <p className="strong">{inv.issuer?.name || db.settings.invoice.businessName || db.settings.workspaceName}</p>
-              <p className="muted small pre">{inv.issuer?.details ?? db.settings.invoice.businessDetails}</p>
-            </div>
-            <dl className="doc-meta">
-              <div>
-                <dt>Invoice</dt>
-                <dd>{inv.number ?? 'Not issued yet'}</dd>
-              </div>
-              <div>
-                <dt>Issue date</dt>
-                <dd>{formatDate(inv.issueDate)}</dd>
-              </div>
-              <div>
-                <dt>Due date</dt>
-                <dd>{formatDate(inv.dueDate)}</dd>
-              </div>
-            </dl>
-          </header>
-          <div>
-            <p className="muted small strong">BILL TO</p>
-            <p className="strong">{inv.customer.name || '-'}</p>
-            {[inv.customer.address, inv.customer.email, inv.customer.phone]
-              .filter((x) => x.trim())
-              .map((x, i) => (
-                <p key={i} className="small pre">
-                  {x}
-                </p>
-              ))}
-          </div>
-          <div className="table-wrap">
-            <table className="table table-compact">
-              <caption className="sr-only">Line items</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Description</th>
-                  <th scope="col" className="num">Qty</th>
-                  <th scope="col" className="num">Unit price</th>
-                  <th scope="col" className="num">Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {inv.lines.map((l) => (
-                  <tr key={l.id}>
-                    <th scope="row" className="wrap">
-                      {l.description || <span className="muted">No description</span>}
-                    </th>
-                    <td className="num">{l.quantity}</td>
-                    <td className="num">{l.unitPrice >= 0 ? formatMinor(l.unitPrice, inv.currency) : 'Invalid'}</td>
-                    <td className="num">{l.unitPrice >= 0 ? formatMinor(lineTotal(l.quantity, l.unitPrice), inv.currency) : '-'}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <th scope="row" colSpan={3}>
-                    Total
-                  </th>
-                  <td className="num">{formatMinor(total, inv.currency)}</td>
-                </tr>
-                {amountPaid(inv) > 0 && (
-                  <tr>
-                    <th scope="row" colSpan={3}>
-                      Paid
-                    </th>
-                    <td className="num">-{formatMinor(amountPaid(inv), inv.currency)}</td>
-                  </tr>
-                )}
-                <tr>
-                  <th scope="row" colSpan={3}>
-                    Balance due
-                  </th>
-                  <td className="num">{formatMinor(balance, inv.currency)}</td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-          {inv.paymentInstructions.trim() && (
-            <div>
-              <p className="muted small strong">HOW TO PAY</p>
-              <p className="pre">{inv.paymentInstructions}</p>
-            </div>
-          )}
-          {inv.notes.trim() && (
-            <div>
-              <p className="muted small strong">NOTES</p>
-              <p className="pre">{inv.notes}</p>
-            </div>
-          )}
-          {(propName || booking) && (
-            <p className="muted small">
-              Linked to {propName ?? 'a property'}
-              {booking ? `, booking ${formatDate(booking.checkIn)} to ${formatDate(booking.checkOut)}` : ''}. (Internal; not printed.)
-            </p>
-          )}
-        </article>
+        <InvoiceDocument inv={inv} db={db} today={today} />
 
         <div className="detail-side">
           <Panel title="Payments & receipts" info="Each payment you record gets a numbered receipt you can download as proof of payment.">
