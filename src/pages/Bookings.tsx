@@ -33,7 +33,6 @@ import { MarkReceivedForm, MigrationReview, PaymentList, PaymentStatusCell, Reco
 import { useNewParam } from './Properties';
 import { BookingCalendar } from '../components/BookingCalendar';
 import { Segmented } from '../components/Segmented';
-import { oneOf, useLocalState } from '../components/useLocalState';
 
 export function Bookings() {
   const db = useReadyDb();
@@ -44,7 +43,8 @@ export function Bookings() {
   const [property, setProperty] = useState('all');
   const [when, setWhen] = useState<'all' | 'upcoming' | 'past'>('all');
   const [q, setQ] = useState('');
-  const [view, setView] = useLocalState<'list' | 'calendar'>('bookings-view', 'list', oneOf(['list', 'calendar'] as const));
+  // Always opens on Calendar; the List | Calendar toggle switches for this visit only (not remembered).
+  const [view, setView] = useState<'list' | 'calendar'>('calendar');
   const [calUnitPick, setCalUnit] = useState<string | null>(null);
   // Prefilled new booking from the calendar (same form and same records as "Add booking").
   const [prefill, setPrefill] = useState<Partial<Booking> | null>(null);

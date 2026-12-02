@@ -86,7 +86,7 @@ Paid in full) are always calculated from that list (`src/lib/bookingPayments.ts`
 
 ## Booking calendar
 
-Bookings → **Calendar** (the List view stays the default; the choice is remembered in this browser) shows one unit at a time for a month.
+Bookings → **Calendar** (the default view every time the page loads; switch to List with the Calendar | List toggle, for that visit only) shows one unit at a time for a month.
 It reads the same records as the list (`db.bookings`, plus imports still awaiting review in `db.synced`), so adding, editing or deleting in
 either view shows up in the other immediately. Logic is in `src/lib/calendar.ts` (pure, tested); the view is `src/components/BookingCalendar.tsx`.
 
