@@ -146,27 +146,42 @@ export function BookingCalendar({
         {summary.bookingsInMonth.length === 0 && summary.pendingNights === 0 && ' · No bookings this month.'}
       </p>
       {summary.conflictNights > 0 && (
-        <p className="banner banner-warn" role="status">
-          {summary.conflictNights} night{summary.conflictNights === 1 ? ' has' : 's have'} overlapping stays on {unit?.name}. They're marked with “!” below; nothing
+        <p className="banner banner-bad" role="status">
+          {summary.conflictNights} night{summary.conflictNights === 1 ? ' has' : 's have'} overlapping stays on {unit?.name}. They're marked in red with “!” below; nothing
           is hidden.
         </p>
       )}
 
-      <ul className="cal-legend" aria-label="Legend">
+      <ul className="cal-legend" aria-label="What the colours mean">
         <li>
-          <span className="cal-swatch sw-free" aria-hidden="true" /> Available
+          <span className="cal-key free" aria-hidden="true">8</span> Available
         </li>
         <li>
-          <span className="cal-swatch sw-booked" aria-hidden="true" /> Booked (date struck through)
+          <span className="cal-key booked" aria-hidden="true">
+            <s>8</s>
+          </span>{' '}
+          Booked
         </li>
         <li>
-          <span className="cal-swatch sw-pending" aria-hidden="true" /> Imported, awaiting review
+          <span className="cal-key pending" aria-hidden="true">8</span> Imported, awaiting review
         </li>
         <li>
-          <span className="cal-swatch sw-conflict" aria-hidden="true" /> Overlap (!)
+          <span className="cal-key conflict" aria-hidden="true">
+            8<b>!</b>
+          </span>{' '}
+          Overlapping stays
         </li>
         <li>
-          <span className="cal-swatch sw-today" aria-hidden="true" /> Today
+          <span className="cal-key today" aria-hidden="true">
+            <span>8</span>
+          </span>{' '}
+          Today
+        </li>
+        <li>
+          <span className="cal-key selected" aria-hidden="true">8</span> Selected day
+        </li>
+        <li>
+          <span className="cal-key out" aria-hidden="true">8</span> Other month
         </li>
       </ul>
 

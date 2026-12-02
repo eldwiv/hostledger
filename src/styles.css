@@ -1849,6 +1849,20 @@ h2.kpi-label {
 }
 
 /* ---------- Booking calendar (Bookings page) ---------- */
+:root {
+  --cal-booked: #e2e5ea; /* booked night fill; muted text on it 5.5:1 */
+  --cal-booked-edge: #858e99; /* booked border and bar; 3:1 against white */
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --cal-booked: #2b333e;
+    --cal-booked-edge: #6b7684;
+  }
+}
+:root[data-theme='dark'] {
+  --cal-booked: #2b333e;
+  --cal-booked-edge: #6b7684;
+}
 .cal-panel {
   display: grid;
   gap: 14px;
@@ -1879,37 +1893,75 @@ h2.kpi-label {
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 16px;
+  gap: 8px 18px;
   font-size: 0.85rem;
   color: var(--text-muted);
 }
 .cal-legend li {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
-.cal-swatch {
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
+/* Legend keys are small copies of the day cells, so each colour reads the same in both places. */
+.cal-key {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 22px;
+  border-radius: 5px;
   border: 1px solid var(--border-strong);
   background: var(--surface);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 650;
+  line-height: 1;
 }
-.sw-booked {
-  background: var(--surface-2);
-  background-image: linear-gradient(135deg, transparent 45%, var(--border-strong) 45%, var(--border-strong) 55%, transparent 55%);
+.cal-key.booked {
+  background: var(--cal-booked);
+  border-color: var(--cal-booked-edge);
+  color: var(--text-muted);
 }
-.sw-pending {
+.cal-key.booked s {
+  text-decoration-thickness: 2px;
+}
+.cal-key.pending {
   background: var(--warn-bg);
-  border-style: dashed;
-  border-color: var(--warn);
+  border: 2px dashed var(--warn);
 }
-.sw-conflict {
+.cal-key.conflict {
   background: var(--bad-bg);
-  border-color: var(--bad);
+  border: 2px solid var(--bad);
 }
-.sw-today {
-  border: 2px solid var(--accent);
+.cal-key.conflict b {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--bad);
+  color: var(--surface);
+  font-size: 0.6rem;
+}
+.cal-key.today span {
+  display: grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.cal-key.selected {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.cal-key.out {
+  border-style: dotted;
+  color: var(--text-muted);
 }
 .cal {
   width: 100%;
@@ -1955,16 +2007,14 @@ h2.kpi-label {
   color: var(--text-muted);
   border-style: dotted;
 }
-.cal-day.out.free {
-  background: var(--bg);
-}
 .cal-num {
   font-weight: 650;
   font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
 }
 .cal-day.booked {
-  background: var(--surface-2);
+  background: var(--cal-booked);
+  border-color: var(--cal-booked-edge);
   color: var(--text-muted);
 }
 .cal-day.booked .cal-num {
@@ -1973,18 +2023,34 @@ h2.kpi-label {
 }
 .cal-day.pending {
   background: var(--warn-bg);
-  border-style: dashed;
-  border-color: var(--warn);
+  border: 2px dashed var(--warn);
 }
 .cal-day.conflict {
   background: var(--bad-bg);
-  border-color: var(--bad);
+  border: 2px solid var(--bad);
 }
-.cal-day.today {
-  box-shadow: inset 0 0 0 2px var(--accent);
+.cal-day.out.booked,
+.cal-day.out.pending {
+  border-style: dotted;
+}
+/* Today: the date sits in a teal pill (a shape, not just a ring), so it can't be confused with the selected day. */
+.cal-day.today .cal-num {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  margin: -2px 0 0 -3px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  text-decoration: none;
+}
+.cal-day.today.booked .cal-num {
+  text-decoration: line-through;
 }
 .cal-day.selected {
-  outline: 2px solid var(--focus);
+  outline: 3px solid var(--focus);
   outline-offset: 1px;
 }
 .cal-flag {
@@ -2028,7 +2094,7 @@ h2.kpi-label {
   right: 0;
   bottom: 0;
   height: 4px;
-  background: var(--border-strong);
+  background: var(--cal-booked-edge);
 }
 .cal-day.pending .cal-bar {
   background: var(--warn);
