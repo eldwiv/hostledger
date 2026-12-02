@@ -7,6 +7,7 @@ import { addDays, formatDate } from '../lib/dates';
 import { newId } from '../lib/format';
 import { CHARGE_CATEGORIES, type Charge, type Db } from '../lib/types';
 import { useNewParam } from './Properties';
+import { TableWrap } from '../components/TableWrap';
 
 export function chargeStatus(c: Charge, today: string) {
   if (c.paid) return <Badge tone="good">Paid</Badge>;
@@ -106,7 +107,7 @@ export function Charges() {
           </EmptyState>
         </div>
       ) : (
-        <div className="card table-wrap">
+        <TableWrap label="Charges table" className="card">
           <table className="table">
             <caption className="sr-only">Charges</caption>
             <thead>
@@ -155,7 +156,7 @@ export function Charges() {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableWrap>
       )}
       <Modal title={editing ? 'Edit charge' : 'Add charge'} open={adding || !!editing} onClose={close}>
         <ChargeForm

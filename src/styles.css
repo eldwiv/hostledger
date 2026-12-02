@@ -927,6 +927,10 @@ h2.kpi-label {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
+.table-wrap:focus-visible {
+  /* inset so the ring isn't clipped by the card or panel around the scroll area */
+  outline-offset: -3px;
+}
 .card.table-wrap {
   padding: 0;
 }

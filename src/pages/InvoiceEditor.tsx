@@ -10,6 +10,7 @@ import { invoiceTotal, newDraft } from '../lib/invoices';
 import { bookingNights } from '../lib/metrics';
 import { formatMinor, lineTotal, minorDigits, minorToInput, parseMoney } from '../lib/money';
 import type { Db, Invoice, InvoiceLine } from '../lib/types';
+import { TableWrap } from '../components/TableWrap';
 
 /** Draft from a booking: guest as customer, the stay as one line. */
 function draftFromBooking(db: Db, bookingId: string, today: string, at: string): Invoice | null {
@@ -238,7 +239,7 @@ export function InvoiceEditor() {
 
       <section className="card panel" aria-labelledby="ed-lines">
         <h2 id="ed-lines">Line items</h2>
-        <div className="table-wrap">
+        <TableWrap label="Line items table">
           <table className="table lines-table">
             <caption className="sr-only">Line items. Use the move buttons to reorder.</caption>
             <thead>
@@ -316,7 +317,7 @@ export function InvoiceEditor() {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableWrap>
         <div className="row-between">
           <button type="button" id="add-line" className="btn" onClick={addLine}>
             Add line

@@ -10,6 +10,7 @@ import { CHANNEL_LABEL } from '../lib/labels';
 import { bookingNights, chargesByCategory, completedMonths, computeKpis, propertyComparison, revenueInRange, safeDivide, utilityCostPerNight } from '../lib/metrics';
 import { PERIODS, resolvePeriod, type PeriodKey } from '../lib/period';
 import type { Channel } from '../lib/types';
+import { TableWrap } from '../components/TableWrap';
 
 /**
  * Assumption: the reference's Insights page was not inspected. This page derives plain-language
@@ -147,7 +148,7 @@ export function Insights() {
             {data.utilities.every((u) => u.total === 0) ? (
               <EmptyState title="No utility charges in this period">Record Electricity, Water or Utilities charges against a property.</EmptyState>
             ) : (
-              <div className="table-wrap">
+              <TableWrap label="Utility cost per booked night table">
                 <table className="table table-compact">
                   <caption className="sr-only">Utility cost per booked night by property</caption>
                   <thead>
@@ -173,11 +174,11 @@ export function Insights() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </TableWrap>
             )}
           </Panel>
           <Panel title="Per-property summary">
-            <div className="table-wrap">
+            <TableWrap label="Per-property summary table">
               <table className="table table-compact">
                 <caption className="sr-only">Per-property summary</caption>
                 <thead>
@@ -199,7 +200,7 @@ export function Insights() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableWrap>
           </Panel>
         </div>
       )}

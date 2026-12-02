@@ -11,6 +11,7 @@ import { CHANNEL_LABEL, PAYMENT_METHOD_LABEL, SOURCE_LABEL } from '../lib/labels
 import { bookingNights, isReceived } from '../lib/metrics';
 import type { Booking, Channel, Db, PaymentMethod } from '../lib/types';
 import { useNewParam } from './Properties';
+import { TableWrap } from '../components/TableWrap';
 
 export function Bookings() {
   const db = useReadyDb();
@@ -116,7 +117,7 @@ export function Bookings() {
           </EmptyState>
         </div>
       ) : (
-        <div className="card table-wrap">
+        <TableWrap label="Bookings table" className="card">
           <table className="table">
             <caption className="sr-only">Bookings</caption>
             <thead>
@@ -191,7 +192,7 @@ export function Bookings() {
             </tbody>
           </table>
           <p className="muted small table-note">A payout counts as received once checkout has passed, or earlier if you mark it received.</p>
-        </div>
+        </TableWrap>
       )}
       <Modal title={editing ? 'Edit booking' : 'Add booking'} open={adding || !!editing} onClose={close}>
         <BookingForm
