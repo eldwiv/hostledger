@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { AdrRevparChart, bucketLabel, OccupancyChart, RevenueChargesNetChart, RevenueChart } from '../components/charts';
-import { DataTableToggle, KpiCard, PageHeader, Panel } from '../components/Panels';
+import { DataTableToggle, KpiCard, PageHeader, Panel, StatCell, StatStrip } from '../components/Panels';
 import { Segmented } from '../components/Segmented';
 import { DemoBadge, EmptyState } from '../components/States';
 import { oneOf, useLocalState } from '../components/useLocalState';
@@ -108,11 +108,11 @@ export function Dashboard() {
         </div>
       )}
 
-      <section aria-labelledby="kpi-h">
+      <section className="kpi-section" aria-labelledby="kpi-h">
         <h2 id="kpi-h" className="sr-only">
           Key metrics
         </h2>
-        <div className="kpi-grid kpi-grid-dash">
+        <div className="kpi-grid kpi-grid-primary">
           <KpiCard
             label="Gross revenue"
             info="Totals for stays in the period (booked), before charges and tax. Stays that cross the period edge are split by night."
@@ -140,19 +140,16 @@ export function Dashboard() {
             kind="points"
             sub={`${formatNumber(k.bookedNights)} of ${formatNumber(k.availableNights)} nights`}
           />
-          <KpiCard
-            label="Average daily rate"
-            info="ADR: gross revenue divided by booked nights."
-            value={money(k.adr)}
-            comparison={compare(k.adr, p.adr, prevHas)}
-          />
-          <KpiCard
+        </div>
+        <StatStrip label="More metrics">
+          <StatCell label="Average daily rate" info="ADR: gross revenue divided by booked nights." value={money(k.adr)} comparison={compare(k.adr, p.adr, prevHas)} />
+          <StatCell
             label="RevPAR"
             info="Revenue per available night: gross revenue divided by available nights."
             value={money(k.revpar)}
             comparison={compare(k.revpar, p.revpar, prevHas)}
           />
-          <KpiCard
+          <StatCell
             label="Upcoming check-ins"
             info="Confirmed arrivals in the next 30 days. Compared with arrivals in the previous 30 days. Not affected by the period selector."
             value={formatNumber(upcoming.length)}
@@ -160,7 +157,7 @@ export function Dashboard() {
             kind="count"
             comparisonLabel="vs last 30 days"
           />
-        </div>
+        </StatStrip>
       </section>
 
       <section className="card cash" aria-labelledby="cash-h">
@@ -373,7 +370,7 @@ export function Dashboard() {
 
 function CashItem({ label, value, info, tone, strong }: { label: string; value: string; info: string; tone?: 'bad'; strong?: boolean }) {
   return (
-    <div className={`cash-item${strong ? ' cash-strong' : ''}`}>
+    <div className={`cash-item${strong ? ' cash-strong' : tone === 'bad' ? ' cash-bad' : ''}`}>
       <dt>
         {label}
         <InfoTip label={label}>{info}</InfoTip>

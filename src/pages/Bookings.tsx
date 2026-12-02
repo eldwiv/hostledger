@@ -39,7 +39,8 @@ export function Bookings() {
   const db = useReadyDb();
   const { update, today, money } = useData();
   const [isNew, clearNew] = useNewParam();
-  const [adding, setAdding] = useState(isNew);
+  // ?new=1 (e.g. the sidebar's Add booking) opens the form, also when this page is already showing.
+  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Booking | null>(null);
   const [property, setProperty] = useState('all');
   const [when, setWhen] = useState<'all' | 'upcoming' | 'past'>('all');
@@ -322,7 +323,7 @@ export function Bookings() {
           />
         )}
       </Modal>
-      <Modal title={editing ? 'Edit booking' : 'Add booking'} open={adding || !!editing || !!prefill} onClose={close}>
+      <Modal title={editing ? 'Edit booking' : 'Add booking'} open={adding || isNew || !!editing || !!prefill} onClose={close}>
         <BookingForm
           db={db}
           initial={editing ?? prefill}
