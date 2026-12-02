@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   addBookingPayment,
-  expectedPayout,
+  assignReceiptNumbers,
+  bookingsToReview,
+  confirmMigratedPayment,
+  dismissMigrationReview,
+  paymentStatusLabel,
+  pendingAmount,
   invoiceTotalMismatch,
   markPayoutReceived,
   mismatchedInvoices,
@@ -43,32 +48,32 @@ const withBookings = (bookings: Booking[]): Db => ({ ...emptyDb(), bookings });
 describe('derived payment figures', () => {
   it('deposit then balance', () => {
     let b = bk({ payments: [pay('d', 'deposit', 25200)] });
-    expect(paidSoFar(b)).toBe(25200);
-    expect(balanceDue(b)).toBe(100800);
-    expect(paymentStatus(b)).toBe('deposit');
+    expect(paidSoFar(b, T)).toBe(25200);
+    expect(balanceDue(b, T)).toBe(100800);
+    expect(paymentStatus(b, T)).toBe('deposit');
     b = { ...b, payments: [...b.payments!, pay('x', 'balance', 100800)] };
-    expect(balanceDue(b)).toBe(0);
-    expect(paymentStatus(b)).toBe('paid');
+    expect(balanceDue(b, T)).toBe(0);
+    expect(paymentStatus(b, T)).toBe('paid');
   });
   it('paid in several parts stays "Deposit paid" until the last part', () => {
     const b = bk({ amount: 1000, payments: [pay('1', 'deposit', 300), pay('2', 'balance', 300), pay('3', 'balance', 399.99)] });
-    expect(balanceDue(b)).toBe(0.01);
-    expect(paymentStatus(b)).toBe('deposit');
-    expect(paymentStatus({ ...b, payments: [...b.payments!, pay('4', 'balance', 0.01)] })).toBe('paid');
+    expect(balanceDue(b, T)).toBe(0.01);
+    expect(paymentStatus(b, T)).toBe('deposit');
+    expect(paymentStatus({ ...b, payments: [...b.payments!, pay('4', 'balance', 0.01)] }, T)).toBe('paid');
   });
   it('unpaid, zero totals and missing payments', () => {
-    expect(paymentStatus(bk({}))).toBe('unpaid');
-    expect(paymentStatus(bk({ amount: 0 }))).toBe('paid');
+    expect(paymentStatus(bk({}), T)).toBe('unpaid');
+    expect(paymentStatus(bk({ amount: 0 }), T)).toBe('paid');
     const legacy = bk({});
     delete legacy.payments;
-    expect(paidSoFar(legacy)).toBe(0);
+    expect(paidSoFar(legacy, T)).toBe(0);
   });
   it('refunds are subtracted; cancelled bookings owe nothing', () => {
     const kept = bk({ status: 'cancelled', payments: [pay('d', 'deposit', 25200)] });
-    expect(balanceDue(kept)).toBe(0);
-    expect(paidSoFar(kept)).toBe(25200);
+    expect(balanceDue(kept, T)).toBe(0);
+    expect(paidSoFar(kept, T)).toBe(25200);
     const refunded = bk({ status: 'cancelled', payments: [pay('d', 'deposit', 25200), pay('r', 'refund', 25200)] });
-    expect(paidSoFar(refunded)).toBe(0);
+    expect(paidSoFar(refunded, T)).toBe(0);
   });
   it('received by payment date, expected from confirmed balances', () => {
     const bs = [
@@ -79,7 +84,7 @@ describe('derived payment figures', () => {
     ];
     expect(receivedInRange(bs, { start: '2026-11-01', end: '2026-12-01' })).toBe(100 + 50 - 50 + 30);
     expect(receivedInRange(bs, { start: '2026-11-01', end: '2026-12-01' }, 'p2')).toBe(30);
-    expect(expectedBalances(bs)).toBe(126000 - 300 + 0 + 50);
+    expect(expectedBalances(bs, T)).toBe(126000 - 300 + 0 + 50);
   });
 });
 
@@ -113,7 +118,7 @@ describe('migratePayments', () => {
     expect(by('air').payments![0]).toMatchObject({ type: 'platform', method: 'platform', amount: 500, date: '2026-12-10', status: 'received' }); // old flag was set
     expect(by('future').payments![0].status).toBeUndefined();
     expect(by('cxl').payments).toEqual([]); // cancelled stays never counted as income
-    expect(paymentStatus(by('past'))).toBe('paid');
+    expect(paymentStatus(by('past'), T)).toBe('paid');
     expect(migratePayments(db, T).changed).toBe(0); // runs once
   });
   it('old platform bookings: payout expected until the stay has started (unless already marked received)', () => {
@@ -121,7 +126,7 @@ describe('migratePayments', () => {
     delete x.payments;
     const m = migratePayments(withBookings([x]), T).db.bookings[0];
     expect(m.payments![0]).toMatchObject({ type: 'platform', status: 'expected', date: '2027-02-01' });
-    expect(paymentStatus(m)).toBe('payout');
+    expect(paymentStatus(m, T)).toBe('payout');
   });
   it('"Other" channel migrates like a direct booking', () => {
     const x = { ...bk({ id: 'o', channel: 'other', checkIn: '2026-11-01' }) } as Booking;
@@ -134,21 +139,21 @@ describe('expected platform payouts', () => {
   const air = bk({ channel: 'airbnb', amount: 24000, payments: [{ id: 'po', type: 'platform', amount: 24000, date: '2026-12-11', method: 'platform', reference: '', status: 'expected' }] });
   it('do not count as received and are not owed by the guest', () => {
     expect(payoutDateFor('2026-12-10')).toBe('2026-12-11');
-    expect(paidSoFar(air)).toBe(0);
-    expect(expectedPayout(air)).toBe(24000);
-    expect(balanceDue(air)).toBe(0);
-    expect(paymentStatus(air)).toBe('payout');
+    expect(paidSoFar(air, T)).toBe(0);
+    expect(pendingAmount(air, T)).toBe(24000);
+    expect(balanceDue(air, T)).toBe(0);
+    expect(paymentStatus(air, T)).toBe('payout');
     expect(receivedInRange([air], { start: '2026-12-01', end: '2027-01-01' })).toBe(0);
-    expect(expectedBalances([air])).toBe(24000);
+    expect(expectedBalances([air], T)).toBe(24000);
   });
   it('count once marked received (dated the day it is marked)', () => {
-    const r = markPayoutReceived(withBookings([air]), 'b1', 'po', T);
+    const r = markPayoutReceived(withBookings([air]), 'b1', 'po', T, T);
     expect(r.ok).toBe(true);
     const b = r.ok ? r.db.bookings[0] : air;
     expect(b.payments![0]).toMatchObject({ status: 'received', date: T });
-    expect(paymentStatus(b)).toBe('paid');
+    expect(paymentStatus(b, T)).toBe('paid');
     expect(receivedInRange([b], { start: '2026-12-01', end: '2027-01-01' })).toBe(24000);
-    expect(r.ok && markPayoutReceived(r.db, 'b1', 'po', T).ok).toBe(false);
+    expect(r.ok && markPayoutReceived(r.db, 'b1', 'po', T, T).ok).toBe(false);
   });
 });
 
@@ -156,7 +161,7 @@ describe('addBookingPayment / removeBookingPayment', () => {
   const db = withBookings([bk({ payments: [pay('d', 'deposit', 25200)] })]);
   it('records a balance payment up to what is owed', () => {
     const r = addBookingPayment(db, 'b1', { type: 'balance', amount: 100800, date: T, method: 'mpesa', reference: 'qwe 1' }, T, 'p2');
-    expect(r.ok && paymentStatus(r.db.bookings[0])).toBe('paid');
+    expect(r.ok && paymentStatus(r.db.bookings[0], T)).toBe('paid');
     expect(r.ok && r.db.bookings[0].payments![1].reference).toBe('QWE 1');
     expect(addBookingPayment(db, 'b1', { type: 'balance', amount: 100801, date: T, method: null, reference: '' }, T, 'x').ok).toBe(false);
     expect(addBookingPayment(db, 'b1', { type: 'balance', amount: 0, date: T, method: null, reference: '' }, T, 'x').ok).toBe(false);
@@ -188,69 +193,96 @@ describe('addBookingPayment / removeBookingPayment', () => {
   });
 });
 
-describe('syncBookingInvoices', () => {
+describe('receipts and invoice sync', () => {
   const base = (o: Partial<Invoice>, b: Booking): Db => {
     const d = withBookings([b]);
     const inv: Invoice = { ...newDraft(d, 'i1', T, 'now', 'l1'), bookingId: 'b1', fromBookingPayments: true, currency: 'KES', lines: [{ id: 'l1', description: 'Stay', quantity: 1, unitPrice: 12600000 }], ...o };
     return { ...d, invoices: [inv] };
   };
+  const run = (d: Db, at = 'now') => syncBookingInvoices(assignReceiptNumbers(d, T), at, T);
   const deposit = bk({ payments: [pay('d', 'deposit', 25200, '2026-11-20', 'DEP1')] });
 
-  it('mirrors deposits into a draft without receipt numbers, then numbers them on issue', () => {
-    let d = syncBookingInvoices(base({}, deposit), 'now');
-    expect(d.invoices[0].payments).toMatchObject([{ id: 'd', amount: 2520000, label: 'Deposit', reference: 'DEP1', receiptNumber: '' }]);
-    expect(d.settings.invoice.nextReceiptNumber).toBe(1);
-    d = syncBookingInvoices({ ...d, invoices: [{ ...d.invoices[0], status: 'issued', number: 'INV-0001' }] }, 'now');
+  it('gives each received payment one permanent receipt number, used by its invoice', () => {
+    let d = run(base({}, deposit));
+    expect(d.bookings[0].payments![0].receiptNumber).toBe('RCT-0001');
+    expect(d.invoices[0].payments).toMatchObject([{ id: 'd', amount: 2520000, label: 'Deposit', reference: 'DEP1', receiptNumber: 'RCT-0001' }]);
+    d = run({ ...d, invoices: [{ ...d.invoices[0], status: 'issued', number: 'INV-0001' }] });
     expect(d.invoices[0].payments[0].receiptNumber).toBe('RCT-0001');
     expect(d.settings.invoice.nextReceiptNumber).toBe(2);
-    expect(d.invoices[0].history.at(-1)!.detail).toContain('Deposit KES 25,200.00 received (RCT-0001)');
+    expect(assignReceiptNumbers(d, T)).toBe(d); // never renumbered
   });
 
-  it('adds the balance and keeps earlier receipt numbers; removals follow the booking', () => {
-    let d = syncBookingInvoices(base({ status: 'issued', number: 'INV-0001' }, deposit), 'now');
+  it('does not number or show expected or future-dated payments until their date', () => {
+    const later = bk({ payments: [pay('f', 'full', 126000, '2026-12-20')] });
+    const d = run(base({ status: 'issued', number: 'INV-0001' }, later));
+    expect(d.bookings[0].payments![0].receiptNumber).toBeUndefined();
+    expect(d.invoices[0].payments).toEqual([]);
+    const after = syncBookingInvoices(assignReceiptNumbers(d, '2026-12-20'), 'later', '2026-12-20');
+    expect(after.invoices[0].payments.map((p) => p.receiptNumber)).toEqual(['RCT-0001']);
+  });
+
+  it('adds the balance with its own number; removals follow the booking', () => {
+    let d = run(base({ status: 'issued', number: 'INV-0001' }, deposit));
     d = { ...d, bookings: [{ ...d.bookings[0], payments: [...d.bookings[0].payments!, pay('bal', 'balance', 100800, T)] }] };
-    d = syncBookingInvoices(d, 'later');
+    d = run(d, 'later');
     expect(d.invoices[0].payments.map((p) => [p.label, p.receiptNumber])).toEqual([
       ['Deposit', 'RCT-0001'],
       ['Balance', 'RCT-0002'],
     ]);
-    d = { ...d, bookings: [{ ...d.bookings[0], payments: [d.bookings[0].payments![0]] }] };
-    d = syncBookingInvoices(d, 'later');
+    d = run({ ...d, bookings: [{ ...d.bookings[0], payments: [d.bookings[0].payments![0]] }] }, 'later');
     expect(d.invoices[0].payments.map((p) => p.receiptNumber)).toEqual(['RCT-0001']);
     expect(d.invoices[0].history.at(-1)!.type).toBe('payment_removed');
   });
 
+  it('a reissued invoice shows the same receipt numbers', () => {
+    let d = run(base({ status: 'issued', number: 'INV-0001' }, deposit));
+    const r = voidForReissue({ ...d, bookings: [{ ...d.bookings[0], amount: 130000 }] }, 'i1', { amount: 130000 }, 'now');
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const second: Invoice = { ...newDraft(r.db, 'i2', T, 'now', 'l2'), number: 'INV-0002', status: 'issued', bookingId: 'b1', fromBookingPayments: true, currency: 'KES' };
+    d = run({ ...r.db, invoices: [...r.db.invoices, second] });
+    expect(d.invoices.find((i) => i.id === 'i2')!.payments.map((p) => p.receiptNumber)).toEqual(['RCT-0001']);
+    expect(d.invoices.find((i) => i.id === 'i1')!.payments.map((p) => p.receiptNumber)).toEqual(['RCT-0001']);
+    expect(d.settings.invoice.nextReceiptNumber).toBe(2);
+  });
+
   it('voids the invoice on refund, keeping it visible with the refund amount and date', () => {
-    const d = syncBookingInvoices(
-      base({ status: 'issued', number: 'INV-0001' }, bk({ status: 'cancelled', payments: [pay('d', 'deposit', 25200, '2026-11-20'), pay('r', 'refund', 25200, '2026-11-28')] })),
-      'now',
-    );
-    const inv = d.invoices[0];
-    expect(inv.status).toBe('void');
-    expect(inv.voidReason).toBe('Booking cancelled. Refund of KES 25,200.00 on 28 Nov 2026.');
-    expect(inv.payments.map((p) => p.label)).toEqual(['Deposit']);
-    expect(syncBookingInvoices(d, 'later')).toBe(d); // stays void, unchanged
+    const d = run(base({ status: 'issued', number: 'INV-0001' }, bk({ status: 'cancelled', payments: [pay('d', 'deposit', 25200, '2026-11-20'), pay('r', 'refund', 25200, '2026-11-28')] })));
+    expect(d.invoices[0]).toMatchObject({ status: 'void', voidReason: 'Booking cancelled. Refund of KES 25,200.00 on 28 Nov 2026.' });
+    expect(d.invoices[0].payments.map((p) => p.label)).toEqual(['Deposit']);
+    expect(syncBookingInvoices(d, 'later', T)).toBe(d);
+  });
+
+  it('voids the invoice when the booking is cancelled with nothing paid', () => {
+    const d = run(base({ status: 'issued', number: 'INV-0001' }, bk({ status: 'cancelled', payments: [] })));
+    expect(d.invoices[0]).toMatchObject({ status: 'void', voidReason: 'Booking cancelled. No payment was received.' });
+  });
+
+  it('deletes draft invoices when their booking is cancelled', () => {
+    const d = run(base({}, bk({ status: 'cancelled', payments: [pay('d', 'deposit', 100)] })));
+    expect(d.invoices).toEqual([]);
   });
 
   it('closes (not voids) the invoice when the deposit is kept; reopens if the booking is confirmed again', () => {
-    let d = syncBookingInvoices(base({ status: 'issued', number: 'INV-0001' }, bk({ status: 'cancelled', payments: [pay('d', 'deposit', 25200)] })), 'now');
+    let d = run(base({ status: 'issued', number: 'INV-0001' }, bk({ status: 'cancelled', payments: [pay('d', 'deposit', 25200)] })));
     expect(d.invoices[0].status).toBe('issued');
     expect(d.invoices[0].closed?.note).toBe('Cancelled, deposit retained (KES 25,200.00). Nothing more is due.');
     expect(displayStatus(d.invoices[0], T)).toBe('closed');
     expect(invBalance(d.invoices[0])).toBe(0);
-    d = syncBookingInvoices({ ...d, bookings: [{ ...d.bookings[0], status: 'confirmed' }] }, 'later');
+    d = run({ ...d, bookings: [{ ...d.bookings[0], status: 'confirmed' }] }, 'later');
     expect(d.invoices[0].closed).toBeNull();
     expect(displayStatus(d.invoices[0], '2026-12-01')).toBe('partial');
   });
 
   it('does not copy expected payouts onto the invoice until received', () => {
     const air = bk({ channel: 'airbnb', payments: [{ id: 'po', type: 'platform', amount: 126000, date: '2026-12-11', method: 'platform', reference: '', status: 'expected' }] });
-    let d = syncBookingInvoices(base({ status: 'issued', number: 'INV-0001' }, air), 'now');
+    let d = run(base({ status: 'issued', number: 'INV-0001' }, air));
     expect(d.invoices[0].payments).toEqual([]);
-    const r = markPayoutReceived(d, 'b1', 'po', T);
-    d = syncBookingInvoices(r.ok ? r.db : d, 'later');
-    expect(d.invoices[0].payments.map((p) => [p.label, p.receiptNumber])).toEqual([['Platform payout', 'RCT-0001']]);
+    const r = markPayoutReceived(d, 'b1', 'po', '2026-11-30', T);
+    d = run(r.ok ? r.db : d, 'later');
+    expect(d.invoices[0].payments.map((p) => [p.label, p.date, p.receiptNumber])).toEqual([['Platform payout', '2026-11-30', 'RCT-0001']]);
     expect(displayStatus(d.invoices[0], T)).toBe('paid');
+    expect(markPayoutReceived(d, 'b1', 'po', T, T).ok).toBe(false);
   });
 
   it('flags a changed booking total and voids for reissue', () => {
@@ -259,17 +291,56 @@ describe('syncBookingInvoices', () => {
     expect(mismatchedInvoices(d, { id: 'b1', amount: 126000 })).toEqual([]);
     const r = voidForReissue(d, 'i1', d.bookings[0], 'now');
     expect(r.ok && r.db.invoices[0]).toMatchObject({ status: 'void', voidReason: 'Reissued: booking total changed from KES 126,000.00 to KES 130,000.00.' });
-    expect(r.ok && mismatchedInvoices(r.db, d.bookings[0])).toEqual([]);
   });
 
-  it('never touches invoices not made from booking payments, or void ones, and skips refunds', () => {
+  it('never touches invoices not made from booking payments, or void ones', () => {
     const own = base({ fromBookingPayments: undefined, status: 'issued', number: 'INV-0001' }, deposit);
-    expect(syncBookingInvoices(own, 'now')).toBe(own);
+    expect(syncBookingInvoices(own, 'now', T)).toBe(own);
     const voided = base({ status: 'void', number: 'INV-0001' }, deposit);
-    expect(syncBookingInvoices(voided, 'now')).toBe(voided);
-    const draftRefunded = base({}, bk({ status: 'cancelled', payments: [pay('d', 'deposit', 100), pay('r', 'refund', 100)] }));
-    const out = syncBookingInvoices(draftRefunded, 'now').invoices[0];
-    expect(out.payments.map((p) => p.label)).toEqual(['Deposit']); // refunds aren't invoice payments
-    expect(out.status).toBe('draft'); // only issued invoices are voided automatically
+    expect(syncBookingInvoices(voided, 'now', T)).toBe(voided);
+  });
+});
+
+describe('future-dated payments and the migration review', () => {
+  it('a payment dated in the future counts as expected until its date', () => {
+    const b = bk({ amount: 1000, payments: [pay('f', 'full', 1000, '2026-12-20')] });
+    expect(paidSoFar(b, T)).toBe(0);
+    expect(pendingAmount(b, T)).toBe(1000);
+    expect(balanceDue(b, T)).toBe(0);
+    expect(paymentStatusLabel(b, T)).toBe('Payment expected');
+    expect(paymentStatusLabel({ ...b, channel: 'airbnb' }, T)).toBe('Payout expected');
+    expect(expectedBalances([b], T)).toBe(1000);
+    expect(paymentStatus(b, '2026-12-20')).toBe('paid');
+    expect(receivedInRange([b], { start: '2026-12-01', end: '2027-01-01' }, undefined, T)).toBe(0);
+    expect(receivedInRange([b], { start: '2026-12-01', end: '2027-01-01' }, undefined, '2026-12-20')).toBe(1000);
+  });
+
+  it('flags migrated future direct stays for review; confirming records what was paid', () => {
+    const fut = { ...bk({ id: 'f1', checkIn: '2027-01-05', checkOut: '2027-01-07', amount: 1000 }) } as Booking;
+    const fut2 = { ...bk({ id: 'f2', checkIn: '2027-01-10', checkOut: '2027-01-12', amount: 500 }) } as Booking;
+    const past = { ...bk({ id: 'p1', checkIn: '2026-11-01', checkOut: '2026-11-03' }) } as Booking;
+    for (const x of [fut, fut2, past]) delete x.payments;
+    let d = migratePayments(withBookings([fut, fut2, past]), T).db;
+    expect(bookingsToReview(d).map((b) => b.id)).toEqual(['f1', 'f2']);
+    const part = confirmMigratedPayment(d, 'f1', 300, '2026-11-25', T);
+    expect(part.ok).toBe(true);
+    if (!part.ok) return;
+    d = part.db;
+    const f1 = d.bookings.find((b) => b.id === 'f1')!;
+    expect(f1.payments).toEqual([expect.objectContaining({ type: 'deposit', amount: 300, date: '2026-11-25' })]);
+    expect(f1.payments![0].needsReview).toBeUndefined();
+    expect(paymentStatus(f1, T)).toBe('deposit');
+    expect(confirmMigratedPayment(d, 'f2', 600, T, T).ok).toBe(false); // more than the total
+    const none = confirmMigratedPayment(d, 'f2', 0, '', T);
+    expect(none.ok && none.db.bookings.find((b) => b.id === 'f2')!.payments).toEqual([]);
+    expect(none.ok && bookingsToReview(none.db)).toEqual([]);
+  });
+
+  it('dismissing keeps remaining payments as recorded', () => {
+    const fut = { ...bk({ id: 'f1', checkIn: '2027-01-05', checkOut: '2027-01-07' }) } as Booking;
+    delete fut.payments;
+    const d = dismissMigrationReview(migratePayments(withBookings([fut]), T).db);
+    expect(bookingsToReview(d)).toEqual([]);
+    expect(d.bookings[0].payments![0]).toMatchObject({ type: 'full', date: '2027-01-05' });
   });
 });

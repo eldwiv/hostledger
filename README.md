@@ -54,28 +54,35 @@ loaded through an async API (`src/data/storage.ts`) so loading and error states 
 ## Booking payments
 
 Each booking keeps a list of **payments** (amount, date, method, reference, type: Deposit, Balance, Full payment, Platform payout, Refund).
-**Paid so far**, **Balance due** and the **payment status** (Unpaid / Deposit paid / Payout expected / Paid in full) are always calculated
-from that list (`src/lib/bookingPayments.ts`, tested) and never stored. A cancelled booking owes nothing more.
+**Paid so far**, **Balance due** and the **payment status** (Unpaid / Deposit paid / Payout expected (Payment expected for direct) /
+Paid in full) are always calculated from that list (`src/lib/bookingPayments.ts`, tested) and never stored. A cancelled booking owes nothing more.
 
-- **Direct and "Other" bookings** get a **Deposit received** section (pre-filled from Settings → Bookings → Default deposit %, empty by
-  default) with the balance shown live. Paying the whole total in one go is recorded as a **Full payment**.
+- **Future-dated payments** count as **Expected** until their date, then as Received, everywhere (status, Received, Expected, invoices).
+- **Direct and "Direct (other)" bookings** get a **Deposit received** section (pre-filled from Settings → Bookings → Default deposit %,
+  empty by default) with the balance shown live. Paying the whole total in one go is recorded as a **Full payment**.
   **Record balance payment** (bookings list and calendar) pre-fills what's still owed; record less for a part payment.
+  The channel stored as `other` is labelled "Direct (other)" everywhere; stored data is unchanged.
 - **Airbnb and Booking.com** bookings skip the deposit and get one **Platform payout** for the full total, **expected** the day after
-  check-in. An expected payout isn't money the guest owes and doesn't count as Received until you **Mark received** (list or calendar),
-  which records it as received today.
-- **Cancelling** a booking that has payments asks whether to **keep** what was paid as income or **refund** it (records a Refund payment).
-  A payout that never arrived is dropped.
+  check-in. An expected payout doesn't count as Received until you **Mark received** (list or calendar): the date is pre-filled with
+  today and can be changed (not to a future date).
+- **Cancelling** a booking that has received payments asks whether to **keep** them as income or **refund** them (records a Refund).
+  Cancelling a platform booking with an expected payout asks **how much payout was received**: 0 clears the expected payout, any other
+  amount is recorded as a received Platform payout.
+- **Receipt numbers** are permanent: each payment gets one `RCT-####` number when it's received, and every invoice that shows that payment
+  (including a reissued one) uses the same number.
 - **Invoices created from a booking** (from this version on) follow its received payments: stay total, deposits, balances and payouts with
-  date and reference, balance due at check-in, Paid in full once the balance is recorded. If the booking is cancelled and refunded, the
-  issued invoice is **voided** automatically, with the refund amount and date as the reason; if the deposit is kept, it's **closed as
-  "Cancelled, deposit retained"** (nothing more due, not voided). Issued totals stay fixed: if the booking's total changes, the booking shows
-  "Invoice total differs" with **Reissue invoice** (voids the old one and starts a new one). Other invoices keep their own payments.
-- **Reports:** the Dashboard shows Received and Expected (balances owed plus payouts not yet received) and bases profit on Received.
+  date, reference and receipt number. When the booking is cancelled: a **draft** invoice is deleted; an issued one is **voided** if a refund
+  was made (reason gives the refund amount and date) or nothing was paid; if money was kept it's **closed as "Cancelled, deposit retained"**
+  (nothing more due, not voided). Issued totals stay fixed: if the booking's total changes, the booking shows "Invoice total differs" with
+  **Reissue invoice** (voids the old one and starts a new one). Other invoices keep their own payments.
+- **Reports:** the Dashboard shows Received and Expected (balances owed plus payments not yet received) and bases profit on Received.
   Properties, Insights and property statements show Received profit with Booked alongside; Taxes is unchanged. Insights counts
-  "Other" bookings with Direct.
+  "Direct (other)" bookings with Direct.
 - **Old data:** on first load, each booking saved before payments existed gets one payment for its full total, dated at check-in: a
-  Full payment (direct/other), or a Platform payout that is received if the stay has started or the old payout flag was set, otherwise
-  expected. Cancelled bookings get none. The old `payoutReceived`, `paymentMethod` and `paymentRef` fields stay on the stored records.
+  Full payment (direct), or a Platform payout that is received if the stay has started or the old payout flag was set, otherwise
+  expected. Cancelled bookings get none. Direct bookings whose check-in is still ahead appear once in **Review migrated future bookings**
+  on the Bookings page: enter what the guest actually paid (0 for nothing) and confirm, or dismiss the list to keep them as recorded.
+  The old `payoutReceived`, `paymentMethod` and `paymentRef` fields stay on the stored records.
 
 ## Booking calendar
 
@@ -125,10 +132,10 @@ when the denominator is 0 and render as "-".
 | ADR | Gross revenue ÷ booked nights |
 | RevPAR | Gross revenue ÷ available nights |
 | Upcoming check-ins | Confirmed arrivals in the next 30 days |
-| Received (period, Dashboard) | Booking payments dated in the period, minus refunds |
+| Received (period, Dashboard) | Booking payments received in the period (not expected, not future-dated), minus refunds |
 | Net profit (Dashboard) | Received − charges − estimated tax on what was received |
 | Cash on hand | Booking payments received to date, minus refunds and charges marked paid |
-| Expected | Balances still owed on confirmed bookings, plus platform payouts not yet received |
+| Expected | Balances still owed on confirmed bookings, plus payments not yet received (expected payouts, future-dated payments) |
 | Payables | Unpaid charges + estimated tax due (year-to-date estimate − "Tax payment" charges this year) |
 | Overdue | Unpaid charges past their due date |
 | Projected net position | Cash on hand + expected − payables |

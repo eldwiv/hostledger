@@ -12,23 +12,24 @@ import { bookingNights } from '../lib/metrics';
 import {
   addBookingPayment,
   balanceDue,
+  bookingsToReview,
+  confirmMigratedPayment,
+  dismissMigrationReview,
   defaultDeposit,
   isPlatformChannel,
-  isReceivedPayment,
   markPayoutReceived,
   mismatchedInvoices,
   paidSoFar,
   payoutDateFor,
   paymentsOf,
-  paymentStatus,
-  PAYMENT_STATUS_LABEL,
+  paymentStatusLabel,
   round2,
   voidForReissue,
 } from '../lib/bookingPayments';
 import { formatMinor } from '../lib/money';
 import { invoiceTotal } from '../lib/invoices';
 import type { Booking, BookingPayment, Channel, Db, PaymentMethod } from '../lib/types';
-import { PaymentList, PaymentStatusCell, RecordBalanceForm } from '../components/BookingPayments';
+import { MarkReceivedForm, MigrationReview, PaymentList, PaymentStatusCell, RecordBalanceForm } from '../components/BookingPayments';
 import { useNewParam } from './Properties';
 import { BookingCalendar } from '../components/BookingCalendar';
 import { Segmented } from '../components/Segmented';
@@ -50,13 +51,9 @@ export function Bookings() {
   // Booking whose balance payment is being recorded.
   const [recording, setRecording] = useState<Booking | null>(null);
   const navigate = useNavigate();
-  /** Quick action: the expected platform payout arrived today. */
-  const markReceived = (b: Booking) => {
-    const pay = paymentsOf(b).find((x) => !isReceivedPayment(x));
-    if (!pay) return;
-    const r = markPayoutReceived(db, b.id, pay.id, today);
-    if (r.ok) update(() => r.db);
-  };
+  // Booking whose expected platform payout is being marked received (date pre-filled with today, editable).
+  const [marking, setMarking] = useState<Booking | null>(null);
+  const markReceived = (b: Booking) => setMarking(b);
   /** Issued totals stay fixed: void the old invoice and start a new one from the booking. */
   const reissue = (b: Booking) => {
     const inv = mismatchedInvoices(db, b)[0];
@@ -116,6 +113,20 @@ export function Bookings() {
           Add booking
         </button>
       </PageHeader>
+      <MigrationReview
+        bookings={bookingsToReview(db)}
+        today={today}
+        currency={db.settings.currency}
+        money={money}
+        propName={propName}
+        onConfirm={(id, amount, date) => {
+          const r = confirmMigratedPayment(db, id, amount, date, today);
+          if (!r.ok) return r.error;
+          update(() => r.db);
+          return null;
+        }}
+        onDismiss={() => update((d) => dismissMigrationReview(d))}
+      />
       <div className="row-gap">
         <Segmented
           label="Bookings view"
@@ -233,14 +244,14 @@ export function Bookings() {
                   <td>{CHANNEL_LABEL[b.channel]}</td>
                   <td>{b.status === 'confirmed' ? <Badge tone="good">Confirmed</Badge> : <Badge>Cancelled</Badge>}</td>
                   <td>
-                    <PaymentStatusCell b={b} money={money} />
+                    <PaymentStatusCell b={b} money={money} today={today} />
                   </td>
                   <td>
                     <LastPayment b={b} />
                   </td>
                   <td>{cleanerName(b.cleanerId)}</td>
                   <td className="actions">
-                    {b.status === 'confirmed' && paymentsOf(b).some((x) => !isReceivedPayment(x)) && (
+                    {b.status === 'confirmed' && paymentsOf(b).some((x) => x.status === 'expected') && (
                       <button type="button" className="btn btn-sm btn-primary" onClick={() => markReceived(b)}>
                         Mark received<span className="sr-only"> payout for {b.guestName || 'guest'}</span>
                       </button>
@@ -250,7 +261,7 @@ export function Bookings() {
                         Reissue invoice<span className="sr-only"> for {b.guestName || 'guest'}</span>
                       </button>
                     )}
-                    {b.status === 'confirmed' && balanceDue(b) > 0 && (
+                    {b.status === 'confirmed' && balanceDue(b, today) > 0 && (
                       <button type="button" className="btn btn-sm btn-primary" onClick={() => setRecording(b)}>
                         Record balance<span className="sr-only"> payment for {b.guestName || 'guest'}</span>
                       </button>
@@ -276,6 +287,23 @@ export function Bookings() {
           <p className="muted small table-note">Total is what the guest pays for the stay. Payment status and balance come from the payments recorded on each booking.</p>
         </div>
       )}
+      <Modal title="Mark payout received" open={!!marking} onClose={() => setMarking(null)}>
+        {marking && (
+          <MarkReceivedForm
+            b={db.bookings.find((x) => x.id === marking.id) ?? marking}
+            today={today}
+            money={money}
+            onCancel={() => setMarking(null)}
+            onSave={(pid, date) => {
+              const r = markPayoutReceived(db, marking.id, pid, date, today);
+              if (!r.ok) return r.error;
+              update(() => r.db);
+              setMarking(null);
+              return null;
+            }}
+          />
+        )}
+      </Modal>
       <Modal title="Record balance payment" open={!!recording} onClose={() => setRecording(null)}>
         {recording && (
           <RecordBalanceForm
@@ -363,6 +391,9 @@ export function BookingForm({
     // Cancelling a booking that has payments
     cancelChoice: '' as '' | 'keep' | 'refund',
     refundDate: today,
+    // Cancelling a platform booking whose payout is still expected
+    cancelPayoutAmount: '0',
+    cancelPayoutDate: today,
   });
   const [payments, setPayments] = useState<BookingPayment[]>(initialPayments);
   const clashes = findConflicts(db.bookings, { id: initial?.id, propertyId: f.propertyId, checkIn: f.checkIn, checkOut: f.checkOut, status: f.status });
@@ -375,7 +406,8 @@ export function BookingForm({
   // Which payment section applies: platform payout (none yet, or just the one payout), a deposit (no payments yet), or the existing list.
   const mode: 'payout' | 'deposit' | 'list' =
     platform && (payments.length === 0 || (payments.length === 1 && payments[0].type === 'platform')) ? 'payout' : !platform && payments.length === 0 ? 'deposit' : 'list';
-  const prefill = defaultDeposit(total, db.settings.depositPercent);
+  // The default deposit % pre-fills new bookings only: an existing booking with no payments really has none.
+  const prefill = initial ? null : defaultDeposit(total, db.settings.depositPercent);
   const depositText = f.depositTouched ? f.depositAmount : prefill !== null ? String(prefill) : '';
   const depositValue = depositText.trim() === '' ? 0 : Number(depositText);
   // Platform payouts are expected the day after check-in (until you change the date) and count once marked received.
@@ -409,8 +441,11 @@ export function BookingForm({
           ? payments
           : [];
   const preview = { amount: total, status: f.status as Booking['status'], payments: pending };
-  const paid = paidSoFar(preview);
+  const paid = paidSoFar(preview, today);
   const showCancelChoice = f.status === 'cancelled' && paid > 0 && initial?.status !== 'cancelled';
+  // Cancelling a platform booking with its payout still expected: ask what (if anything) the platform paid.
+  const showPayoutCancel = f.status === 'cancelled' && initial?.status !== 'cancelled' && pending.some((p) => p.status === 'expected');
+  const cancelPayout = f.cancelPayoutAmount.trim() === '' ? NaN : Number(f.cancelPayoutAmount);
   const overpaid = round2(paid - total);
 
   return (
@@ -431,11 +466,23 @@ export function BookingForm({
         if (mode === 'payout' && amount > 0 && !payoutDate) return setErr('Enter the payout date.');
         if (showCancelChoice && !f.cancelChoice) return setErr('Choose whether to keep or refund what was paid.');
         if (f.cancelChoice === 'refund' && showCancelChoice && (!f.refundDate || f.refundDate > today)) return setErr('Enter the refund date (not in the future).');
+        if (showPayoutCancel) {
+          if (!Number.isFinite(cancelPayout) || cancelPayout < 0) return setErr('Enter how much the platform paid out (0 if nothing).');
+          if (cancelPayout > amount) return setErr('The payout cannot be more than the total for the stay.');
+          if (cancelPayout > 0 && (!f.cancelPayoutDate || f.cancelPayoutDate > today)) return setErr('Enter the date the payout arrived (not in the future).');
+        }
         let saved: BookingPayment[] = pending.map((p) => (p.id.startsWith('new-') ? { ...p, id: newId('pay') } : p));
         if (showCancelChoice && f.cancelChoice === 'refund')
           saved = [...saved, { id: newId('pay'), type: 'refund', amount: paid, date: f.refundDate, method: null, reference: '' }];
-        // A cancelled booking's platform payout that never arrived won't come: drop it.
-        if (f.status === 'cancelled') saved = saved.filter(isReceivedPayment);
+        // Cancelled: an expected platform payout is replaced by what actually arrived (nothing if 0).
+        if (f.status === 'cancelled') {
+          saved = saved.filter((p) => p.status !== 'expected');
+          if (showPayoutCancel && cancelPayout > 0)
+            saved = [
+              ...saved,
+              { id: newId('pay'), type: 'platform', amount: round2(cancelPayout), date: f.cancelPayoutDate, method: 'platform', reference: f.payoutRef.trim().toUpperCase(), status: 'received' },
+            ];
+        }
         onSave({
           // Keep fields this form doesn't edit (legacy payoutReceived, paymentMethod, paymentRef) exactly as stored.
           ...(initial?.id ? (initial as Booking) : {}),
@@ -551,12 +598,12 @@ export function BookingForm({
           <legend>Platform payout</legend>
           <p className="muted small">
             {CHANNEL_LABEL[f.channel]} bookings are recorded as one Platform payout for the full total; no deposit is taken.{' '}
-            {payments[0] && isReceivedPayment(payments[0])
+            {payments[0] && payments[0].status !== 'expected'
               ? 'This payout has been received.'
               : 'It stays “expected” and doesn’t count as received until you mark it received.'}
           </p>
           <div className="form-grid">
-            <Field label={payments[0] && isReceivedPayment(payments[0]) ? 'Payout received on' : 'Payout expected on'} htmlFor="b-pay-date" hint="Defaults to the day after check-in.">
+            <Field label={payments[0] && payments[0].status !== 'expected' ? 'Payout received on' : 'Payout expected on'} htmlFor="b-pay-date" hint="Defaults to the day after check-in.">
               <input id="b-pay-date" type="date" value={payoutDate} onChange={(e) => setF((s) => ({ ...s, payoutDate: e.target.value, payoutDateTouched: true }))} />
             </Field>
             <Field label="Reference (optional)" htmlFor="b-pay-ref">
@@ -568,7 +615,7 @@ export function BookingForm({
       {mode === 'list' && (
         <fieldset className="pay-section">
           <legend>Payments</legend>
-          <PaymentList b={{ payments }} money={money} onRemove={(id) => setPayments((ps) => ps.filter((p) => p.id !== id))} />
+          <PaymentList b={{ payments }} money={money} today={today} onRemove={(id) => setPayments((ps) => ps.filter((p) => p.id !== id))} />
           <p className="muted small">Record further payments with “Record balance payment” on the booking. Removing a payment here takes effect when you save.</p>
         </fieldset>
       )}
@@ -580,11 +627,11 @@ export function BookingForm({
         </div>
         <div>
           <dt>Balance due</dt>
-          <dd className={balanceDue(preview) > 0 ? 'strong' : undefined}>{money(balanceDue(preview))}</dd>
+          <dd className={balanceDue(preview, today) > 0 ? 'strong' : undefined}>{money(balanceDue(preview, today))}</dd>
         </div>
         <div>
           <dt>Payment status</dt>
-          <dd>{f.status === 'cancelled' ? 'Cancelled' : PAYMENT_STATUS_LABEL[paymentStatus(preview)]}</dd>
+          <dd>{f.status === 'cancelled' ? 'Cancelled' : paymentStatusLabel({ ...preview, channel: f.channel }, today)}</dd>
         </div>
       </dl>
       {initial?.id &&
@@ -599,6 +646,29 @@ export function BookingForm({
         </p>
       )}
 
+      {showPayoutCancel && (
+        <fieldset className="pay-section">
+          <legend>Was any payout received from {CHANNEL_LABEL[f.channel]}?</legend>
+          <div className="form-grid">
+            <Field label={`Payout received (${currency})`} htmlFor="b-cxl-payout" hint="0 clears the expected payout. Any other amount is recorded as a Platform payout.">
+              <input
+                id="b-cxl-payout"
+                type="number"
+                min="0"
+                step="any"
+                inputMode="decimal"
+                value={f.cancelPayoutAmount}
+                onChange={(e) => set('cancelPayoutAmount', e.target.value)}
+              />
+            </Field>
+            {cancelPayout > 0 && (
+              <Field label="Date received" htmlFor="b-cxl-payout-date">
+                <input id="b-cxl-payout-date" type="date" max={today} value={f.cancelPayoutDate} onChange={(e) => set('cancelPayoutDate', e.target.value)} />
+              </Field>
+            )}
+          </div>
+        </fieldset>
+      )}
       {showCancelChoice && (
         <fieldset className="pay-section">
           <legend>{money(paid)} was already paid. What happens to it?</legend>

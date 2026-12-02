@@ -39,12 +39,12 @@ export function Dashboard() {
   const [metric, setMetric] = useLocalState<CompareMetric>('compare', 'revenue', oneOf(METRICS));
 
   const range = useMemo(() => resolvePeriod(period, today), [period, today]);
-  const { current: k, previous: p } = useMemo(() => kpisWithPrevious(db, range), [db, range]);
+  const { current: k, previous: p } = useMemo(() => kpisWithPrevious(db, range, today), [db, range, today]);
   const cash = useMemo(() => cashPosition(db, today), [db, today]);
   const series = useMemo(() => timeSeries(db, range, interval), [db, range, interval]);
   const cats = useMemo(() => chargesByCategory(db.charges, range), [db.charges, range]);
   // Profit on the Dashboard is based on payments received.
-  const ranking = useMemo(() => propertyComparison(db, range, metric, { profitFrom: 'received' }), [db, range, metric]);
+  const ranking = useMemo(() => propertyComparison(db, range, metric, { profitFrom: 'received', today }), [db, range, metric, today]);
   const upcoming = useMemo(() => upcomingCheckIns(db.bookings, today), [db.bookings, today]);
   const recent = useMemo(() => recentCheckIns(db.bookings, today), [db.bookings, today]);
 

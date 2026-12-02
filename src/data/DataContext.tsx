@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { addDays, localToday } from '../lib/dates';
 import { formatMoney } from '../lib/format';
 import { missingRecurringCharges } from '../lib/recurring';
-import { migratePayments, syncBookingInvoices } from '../lib/bookingPayments';
+import { assignReceiptNumbers, migratePayments, syncBookingInvoices } from '../lib/bookingPayments';
 import { decryptFeed, FEED_PATH, mergeFeed, WrongPassphraseError, type EncryptedFeed, type FeedPayload } from '../lib/syncFeed';
 import type { Db, ISODate, Settings, SyncStatus } from '../lib/types';
 import { buildDemoData } from './demo';
@@ -99,7 +99,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
         if (id !== attempt.current) return;
         // Bookings saved before payments existed get one payment for their full total; saved once.
         const migrated = migratePayments(d, today);
-        const next = syncBookingInvoices(withRecurring(migrated.db, today), new Date().toISOString());
+        // Receipt numbers are permanent per payment; invoices made from bookings follow them.
+        const next = syncBookingInvoices(assignReceiptNumbers(withRecurring(migrated.db, today), today), new Date().toISOString(), today);
         if (migrated.changed) {
           try {
             saveDb(next);
@@ -134,7 +135,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setDb((cur) => {
         if (!cur) return cur;
         // Invoices created from a booking follow its payments.
-        const next = syncBookingInvoices(withRecurring(fn(cur), today), new Date().toISOString());
+        const next = syncBookingInvoices(assignReceiptNumbers(withRecurring(fn(cur), today), today), new Date().toISOString(), today);
         try {
           saveDb(next);
           setSaveError(null);
@@ -161,7 +162,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       recurring: [...strip(db.recurring), ...demo.recurring],
       cleaners: [...strip(db.cleaners), ...demo.cleaners],
     };
-    next = migratePayments(withRecurring(next, today), today).db;
+    next = syncBookingInvoices(assignReceiptNumbers(migratePayments(withRecurring(next, today), today).db, today), new Date().toISOString(), today);
     const paidBefore = addDays(today, -20);
     next = { ...next, charges: next.charges.map((c) => (c.source === 'demo' && c.recurringId && c.dueDate < paidBefore ? { ...c, paid: true } : c)) };
     commit(next);

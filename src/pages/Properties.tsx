@@ -30,8 +30,8 @@ export function Properties() {
   const month = useMemo(() => ({ start: startOfMonth(today), end: addMonths(startOfMonth(today), 1) }), [today]);
 
   const rows = useMemo(
-    () => db.properties.map((p) => ({ p, k: computeKpis(db, month, { propertyId: p.id }), count: db.bookings.filter((b) => b.propertyId === p.id).length })),
-    [db, month],
+    () => db.properties.map((p) => ({ p, k: computeKpis(db, month, { propertyId: p.id, today }), count: db.bookings.filter((b) => b.propertyId === p.id).length })),
+    [db, month, today],
   );
 
   const close = () => {

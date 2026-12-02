@@ -2227,6 +2227,34 @@ h2.kpi-label {
   padding-bottom: 8px;
   border-bottom: 1px solid var(--border);
 }
+.review-panel {
+  margin-bottom: 16px;
+  border-left: 4px solid var(--warn);
+}
+.review-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.review-list li {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.review-list .strong {
+  margin: 0 0 6px;
+}
+.review-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.review-fields .field {
+  flex: 1 1 140px;
+  margin: 0;
+}
 .pay-status .block {
   margin-top: 2px;
 }

@@ -22,19 +22,19 @@ export function Insights() {
   const range = useMemo(() => resolvePeriod(period, today), [period, today]);
 
   const data = useMemo(() => {
-    const k = computeKpis(db, range);
+    const k = computeKpis(db, range, { today });
     // The current month is still in progress, so it is left out of month-vs-month comparisons.
     const months = completedMonths(db, range, today);
     const busiest = [...months].filter((m) => m.occupancy !== null).sort((a, b) => (b.occupancy ?? 0) - (a.occupancy ?? 0))[0];
     const quietest = [...months].filter((m) => m.occupancy !== null).sort((a, b) => (a.occupancy ?? 0) - (b.occupancy ?? 0))[0];
     const bestRate = [...months].filter((m) => m.adr !== null).sort((a, b) => (b.adr ?? 0) - (a.adr ?? 0))[0];
-    const byNet = propertyComparison(db, range, 'netProfit', { profitFrom: 'received' });
+    const byNet = propertyComparison(db, range, 'netProfit', { profitFrom: 'received', today });
     const bookedNet = new Map(propertyComparison(db, range, 'netProfit').map((r) => [r.id, r.netProfit]));
     const cats = chargesByCategory(db.charges, range);
     const inRange = db.bookings.filter((b) => b.checkIn >= range.start && b.checkIn < range.end);
     const confirmed = inRange.filter((b) => b.status === 'confirmed');
     const channels = new Map<Channel, number>();
-    // "Other" bookings count as direct.
+    // "Direct (other)" bookings (stored channel 'other') count as direct.
     for (const b of db.bookings.filter((x) => x.status === 'confirmed')) {
       const ch: Channel = b.channel === 'other' ? 'direct' : b.channel;
       channels.set(ch, (channels.get(ch) ?? 0) + revenueInRange(b, range));
@@ -134,7 +134,7 @@ export function Insights() {
                   return (
                     <li key={ch}>
                       <div className="bar-list-row">
-                        <span>{ch === 'direct' && data.hasOther ? 'Direct (incl. Other)' : CHANNEL_LABEL[ch]}</span>
+                        <span>{ch === 'direct' && data.hasOther ? 'Direct, incl. Direct (other)' : CHANNEL_LABEL[ch]}</span>
                         <span className="num">
                           {money(v)} <span className="muted">· {formatPct(share, 0)}</span>
                         </span>
@@ -156,7 +156,7 @@ export function Insights() {
             {data.utilities.every((u) => u.total === 0) ? (
               <EmptyState title="No utility charges in this period">Record Electricity, Water or Utilities charges against a property.</EmptyState>
             ) : (
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0} role="region" aria-label="Utility cost per booked night">
                 <table className="table table-compact">
                   <caption className="sr-only">Utility cost per booked night by property</caption>
                   <thead>
@@ -186,7 +186,7 @@ export function Insights() {
             )}
           </Panel>
           <Panel title="Per-property summary">
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0} role="region" aria-label="Per-property summary">
               <table className="table table-compact">
                 <caption className="sr-only">Per-property summary</caption>
                 <thead>

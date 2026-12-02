@@ -6,7 +6,7 @@ import { useData, useReadyDb } from '../data/DataContext';
 import { addDays, addMonths, formatDate, iso, parts, startOfMonth } from '../lib/dates';
 import { formatNumber, formatPct } from '../lib/format';
 import { CHANNEL_LABEL } from '../lib/labels';
-import { balanceDue, paymentStatus, PAYMENT_STATUS_LABEL } from '../lib/bookingPayments';
+import { balanceDue, paymentStatusLabel } from '../lib/bookingPayments';
 import { propertyStatement } from '../lib/statement';
 
 type Preset = { key: string; label: string; from: string; to: string };
@@ -38,7 +38,7 @@ export function Statement() {
   const to = isDate(params.get('to')) ? params.get('to')! : ps[0].to;
   const [err, setErr] = useState<string | null>(null);
   const valid = to >= from;
-  const st = useMemo(() => (valid ? propertyStatement(db, id, { start: from, end: addDays(to, 1) }) : null), [db, id, from, to, valid]);
+  const st = useMemo(() => (valid ? propertyStatement(db, id, { start: from, end: addDays(to, 1) }, today) : null), [db, id, from, to, valid, today]);
   const property = db.properties.find((p) => p.id === id);
 
   const setRange = (f: string, t: string) => {
@@ -201,8 +201,8 @@ export function Statement() {
                         </td>
                         <td>{CHANNEL_LABEL[b.channel]}</td>
                         <td>
-                          {PAYMENT_STATUS_LABEL[paymentStatus(b)]}
-                          {balanceDue(b) > 0 && <span className="muted small"> · balance {money(balanceDue(b))}</span>}
+                          {paymentStatusLabel(b, today)}
+                          {balanceDue(b, today) > 0 && <span className="muted small"> · balance {money(balanceDue(b, today))}</span>}
                         </td>
                         <td className="num">{nights}</td>
                         <td className="num">{money(revenue)}</td>

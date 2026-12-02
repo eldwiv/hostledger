@@ -58,6 +58,10 @@ export interface BookingPayment {
   migrated?: boolean;
   /** Platform payouts start as 'expected' and don't count as received until marked received. Absent = received. */
   status?: 'expected' | 'received';
+  /** Permanent receipt number, given once the payment is received; reused by every invoice that shows it. */
+  receiptNumber?: string;
+  /** Migrated payment for a stay that was still ahead: waiting for the owner to confirm what was actually paid. */
+  needsReview?: boolean;
 }
 
 export type PaymentMethod = 'mpesa' | 'card' | 'bank' | 'platform' | 'cash';

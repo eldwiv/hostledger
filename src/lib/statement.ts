@@ -26,7 +26,7 @@ export interface Statement {
 }
 
 /** Everything a per-property statement shows, for one property and period. Pure. */
-export function propertyStatement(db: Db, propertyId: string, range: Range): Statement | null {
+export function propertyStatement(db: Db, propertyId: string, range: Range, today?: string): Statement | null {
   const property = db.properties.find((p) => p.id === propertyId);
   if (!property) return null;
   const lines = db.bookings
@@ -47,6 +47,6 @@ export function propertyStatement(db: Db, propertyId: string, range: Range): Sta
     categories: chargesByCategory(propCharges, range).categories,
     charges: propCharges.filter((c) => c.date >= range.start && c.date < range.end).sort((a, b) => (a.date < b.date ? -1 : 1)),
     taxPaid: taxPayments(propCharges, range),
-    kpis: computeKpis(db, range, { propertyId }),
+    kpis: computeKpis(db, range, { propertyId, today }),
   };
 }

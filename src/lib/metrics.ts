@@ -108,6 +108,8 @@ export interface Kpis {
 
 export interface Scope {
   propertyId?: string;
+  /** When given, payments dated after today don't count as received yet. */
+  today?: ISODate;
 }
 
 function scoped(db: Db, scope: Scope) {
@@ -126,7 +128,7 @@ export function computeKpis(db: Db, r: Range, scope: Scope = {}): Kpis {
   const tax = estimatedTax(revenue, chg, db.settings);
   const booked = bookedNights(bookings, properties, r);
   const available = availableNights(properties, r);
-  const received = receivedInRange(bookings, r);
+  const received = receivedInRange(bookings, r, undefined, scope.today);
   const taxOnReceived = estimatedTax(received, chg, db.settings);
   const hasActivity =
     bookings.some((b) => isConfirmed(b) && (nightsInRange(b, r) > 0 || inRange(b.checkIn, r))) ||
@@ -191,7 +193,7 @@ export interface CashPosition {
 export function cashPosition(db: Db, today: ISODate): CashPosition {
   // Money actually received (booking payments, net of refunds) and what's still owed.
   const received = receivedToDate(db.bookings, today);
-  const expected = expectedBalances(db.bookings);
+  const expected = expectedBalances(db.bookings, today);
   const paid = db.charges.filter((c) => c.paid).reduce((s, c) => s + c.amount, 0);
   const unpaid = db.charges.filter((c) => !c.paid);
   const unpaidCharges = unpaid.reduce((s, c) => s + c.amount, 0);
@@ -287,9 +289,9 @@ export interface PropertyRow {
  * Properties ranked by the chosen metric. `profitFrom: 'received'` (the Dashboard) bases net profit on
  * payments received; the default ('booked') keeps the stay-based figure other pages use.
  */
-export function propertyComparison(db: Db, r: Range, metric: CompareMetric, opts: { profitFrom?: 'booked' | 'received' } = {}): PropertyRow[] {
+export function propertyComparison(db: Db, r: Range, metric: CompareMetric, opts: { profitFrom?: 'booked' | 'received'; today?: ISODate } = {}): PropertyRow[] {
   const rows = db.properties.map((p) => {
-    const k = computeKpis(db, r, { propertyId: p.id });
+    const k = computeKpis(db, r, { propertyId: p.id, today: opts.today });
     const netProfit = opts.profitFrom === 'received' ? k.profitFromReceived : k.netProfit;
     return { id: p.id, name: p.name, revenue: k.grossRevenue, netProfit, occupancy: k.occupancy };
   });
@@ -305,9 +307,9 @@ export function propertyComparison(db: Db, r: Range, metric: CompareMetric, opts
 }
 
 /** Convenience: KPIs for a range and the range before it. */
-export function kpisWithPrevious(db: Db, r: Range) {
+export function kpisWithPrevious(db: Db, r: Range, today?: ISODate) {
   const prevRange = previousRange(r);
-  return { current: computeKpis(db, r), previous: computeKpis(db, prevRange), prevRange };
+  return { current: computeKpis(db, r, { today }), previous: computeKpis(db, prevRange, { today }), prevRange };
 }
 
 
