@@ -6,6 +6,17 @@
 
 export const A4 = { width: 595.28, height: 841.89 };
 export type Font = 'regular' | 'bold';
+/** RGB colour, each channel 0..1. */
+export type Rgb = readonly [number, number, number];
+
+/** '#rrggbb' to an Rgb triple. */
+export function hex(h: string): Rgb {
+  const n = parseInt(h.replace('#', ''), 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+/** Bezier handle length for approximating a quarter circle. */
+const KAPPA = 0.5523;
 
 // Advance widths (1/1000 em) for ASCII 32..126 of the standard 14 fonts Helvetica and Helvetica-Bold.
 const HELV = [
@@ -100,12 +111,49 @@ export class PdfDoc {
     return this.pages.length;
   }
   /** y is measured from the top of the page. */
-  text(x: number, y: number, s: string, opts: { size?: number; font?: Font; align?: 'left' | 'right'; gray?: number } = {}) {
+  text(x: number, y: number, s: string, opts: { size?: number; font?: Font; align?: 'left' | 'right'; gray?: number; color?: Rgb } = {}) {
     const size = opts.size ?? 10;
     const font = opts.font ?? 'regular';
     const w = opts.align === 'right' ? textWidth(s, size, font) : 0;
-    const g = opts.gray ?? 0;
-    this.cur.push(`BT /${font === 'bold' ? 'F2' : 'F1'} ${num(size)} Tf ${num(g)} g ${num(x - w)} ${num(A4.height - y)} Td (${esc(s)}) Tj ET`);
+    const fill = opts.color ? `${opts.color.map(num).join(' ')} rg` : `${num(opts.gray ?? 0)} g`;
+    this.cur.push(`BT /${font === 'bold' ? 'F2' : 'F1'} ${num(size)} Tf ${fill} ${num(x - w)} ${num(A4.height - y)} Td (${esc(s)}) Tj ET`);
+  }
+  /** Coloured line. */
+  lineRgb(x1: number, y1: number, x2: number, y2: number, color: Rgb, width = 0.5) {
+    this.cur.push(`${color.map(num).join(' ')} RG ${num(width)} w ${num(x1)} ${num(A4.height - y1)} m ${num(x2)} ${num(A4.height - y2)} l S`);
+  }
+  /**
+   * Box with optional fill, border and rounded corners. `radius` is one value or
+   * [top-left, top-right, bottom-right, bottom-left]. y is the top edge, measured from the top of the page.
+   */
+  box(x: number, y: number, w: number, h: number, opts: { fill?: Rgb; stroke?: Rgb; lineWidth?: number; radius?: number | [number, number, number, number] } = {}) {
+    if (!opts.fill && !opts.stroke) return;
+    const r = typeof opts.radius === 'number' || opts.radius === undefined ? Array(4).fill(opts.radius ?? 0) : opts.radius;
+    const [tl, tr, br, bl] = r.map((v: number) => Math.max(0, Math.min(v, w / 2, h / 2)));
+    // PDF space: origin bottom-left.
+    const L = x, R = x + w, T = A4.height - y, B = A4.height - y - h;
+    const k = KAPPA;
+    const p: string[] = [];
+    p.push(`${num(L + bl)} ${num(B)} m`);
+    p.push(`${num(R - br)} ${num(B)} l`);
+    if (br) p.push(`${num(R - br + br * k)} ${num(B)} ${num(R)} ${num(B + br - br * k)} ${num(R)} ${num(B + br)} c`);
+    p.push(`${num(R)} ${num(T - tr)} l`);
+    if (tr) p.push(`${num(R)} ${num(T - tr + tr * k)} ${num(R - tr + tr * k)} ${num(T)} ${num(R - tr)} ${num(T)} c`);
+    p.push(`${num(L + tl)} ${num(T)} l`);
+    if (tl) p.push(`${num(L + tl - tl * k)} ${num(T)} ${num(L)} ${num(T - tl + tl * k)} ${num(L)} ${num(T - tl)} c`);
+    p.push(`${num(L)} ${num(B + bl)} l`);
+    if (bl) p.push(`${num(L)} ${num(B + bl - bl * k)} ${num(L + bl - bl * k)} ${num(B)} ${num(L + bl)} ${num(B)} c`);
+    p.push('h');
+    const paint = opts.fill && opts.stroke ? 'B' : opts.fill ? 'f' : 'S';
+    const set = [
+      opts.fill ? `${opts.fill.map(num).join(' ')} rg` : '',
+      opts.stroke ? `${opts.stroke.map(num).join(' ')} RG ${num(opts.lineWidth ?? 0.75)} w` : '',
+    ].filter(Boolean);
+    this.cur.push(`${set.join(' ')} ${p.join(' ')} ${paint}`);
+  }
+  /** Circle centred on (cx, cy), cy measured from the top of the page. */
+  circle(cx: number, cy: number, radius: number, opts: { fill?: Rgb; stroke?: Rgb; lineWidth?: number } = {}) {
+    this.box(cx - radius, cy - radius, radius * 2, radius * 2, { ...opts, radius });
   }
   line(x1: number, y1: number, x2: number, y2: number, width = 0.5, gray = 0.75) {
     this.cur.push(`${num(gray)} G ${num(width)} w ${num(x1)} ${num(A4.height - y1)} m ${num(x2)} ${num(A4.height - y2)} l S`);

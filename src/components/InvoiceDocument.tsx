@@ -1,5 +1,6 @@
 import { formatDate } from '../lib/dates';
-import { amountPaid, balanceDue, daysOverdue, displayStatus, invoiceTotal, paymentMethodLabel, STATUS_LABEL, type DisplayStatus } from '../lib/invoices';
+import { amountPaid, balanceDue, displayStatus, invoiceTotal, paymentMethodLabel, STATUS_LABEL, type DisplayStatus } from '../lib/invoices';
+import { bannerContent, PILL_TONE } from '../lib/invoiceView';
 import { bookingNights } from '../lib/metrics';
 import { formatMinor, formatMinorPlain, lineTotal } from '../lib/money';
 import type { Db, Invoice } from '../lib/types';
@@ -47,7 +48,7 @@ export function InvoiceDocument({ inv, db, today }: { inv: Invoice; db: Db; toda
         </dl>
       </header>
 
-      <StatusBanner inv={inv} status={status} today={today} money={money} total={total} paid={paid} balance={balance} />
+      <StatusBanner inv={inv} status={status} today={today} money={money} />
 
       <div className={`inv-cards${property || booking ? '' : ' inv-cards-single'}`}>
         <section className="inv-card" aria-labelledby="inv-card-customer">
@@ -69,12 +70,6 @@ export function InvoiceDocument({ inv, db, today }: { inv: Invoice; db: Db; toda
                     </span>
                   ))}
                 </dd>
-              </div>
-            )}
-            {inv.customer.address.trim() && (
-              <div>
-                <dt>Address</dt>
-                <dd className="pre">{inv.customer.address}</dd>
               </div>
             )}
           </dl>
@@ -108,7 +103,6 @@ export function InvoiceDocument({ inv, db, today }: { inv: Invoice; db: Db; toda
                 </div>
               )}
             </dl>
-            <p className="inv-note">For your records. Not printed on the PDF.</p>
           </section>
         )}
       </div>
@@ -219,58 +213,12 @@ export function InvoiceDocument({ inv, db, today }: { inv: Invoice; db: Db; toda
   );
 }
 
-const PILL_TONE: Record<DisplayStatus, string> = {
-  draft: 'muted',
-  unpaid: 'gold',
-  partial: 'gold',
-  overdue: 'rust',
-  paid: 'good',
-  void: 'muted',
-};
-
 function StatusPill({ status }: { status: DisplayStatus }) {
   return <span className={`inv-pill inv-pill-${PILL_TONE[status]}`}>{STATUS_LABEL[status]}</span>;
 }
 
-/** Wording comes from the invoice's real status and dates; nothing about deposits is implied. */
-function StatusBanner({
-  inv,
-  status,
-  today,
-  money,
-  total,
-  paid,
-  balance,
-}: {
-  inv: Invoice;
-  status: DisplayStatus;
-  today: string;
-  money: (m: number) => string;
-  total: number;
-  paid: number;
-  balance: number;
-}) {
-  const lastPayment = inv.payments.length ? inv.payments[inv.payments.length - 1] : null;
-  const days = daysOverdue(inv, today);
-  const content: Record<DisplayStatus, { title: string; sub: string; amount: number; amountLabel: string }> = {
-    draft: { title: 'Draft, not yet issued', sub: 'Issue it to assign a number and lock the content.', amount: total, amountLabel: 'Total' },
-    unpaid: { title: 'Payment due, not yet received', sub: `Due ${formatDate(inv.dueDate)}.`, amount: balance, amountLabel: 'Balance due' },
-    partial: {
-      title: 'Partly paid, balance outstanding',
-      sub: `${money(paid)} received so far. Balance due ${formatDate(inv.dueDate)}.`,
-      amount: balance,
-      amountLabel: 'Balance due',
-    },
-    overdue: {
-      title: `Overdue by ${days} day${days === 1 ? '' : 's'}`,
-      sub: `Payment was due ${formatDate(inv.dueDate)}.`,
-      amount: balance,
-      amountLabel: 'Balance due',
-    },
-    paid: { title: 'Paid in full', sub: lastPayment ? `Last payment received ${formatDate(lastPayment.date)}.` : '', amount: total, amountLabel: 'Total paid' },
-    void: { title: 'Void', sub: inv.voidReason ? `Reason: ${inv.voidReason}` : '', amount: total, amountLabel: 'Total' },
-  };
-  const c = content[status];
+function StatusBanner({ inv, status, today, money }: { inv: Invoice; status: DisplayStatus; today: string; money: (m: number) => string }) {
+  const c = bannerContent(inv, today, money);
   return (
     <section className={`inv-banner inv-banner-${status}`} aria-label="Invoice status">
       <span className="inv-ring" aria-hidden="true" />

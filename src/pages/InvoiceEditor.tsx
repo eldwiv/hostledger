@@ -188,9 +188,6 @@ export function InvoiceEditor() {
               <input id="customer-phone" type="tel" value={draft.customer.phone} onChange={(e) => setCustomer('phone', e.target.value)} autoComplete="off" />
             </Field>
           </div>
-          <Field label="Address" htmlFor="customer-address">
-            <textarea id="customer-address" rows={2} value={draft.customer.address} onChange={(e) => setCustomer('address', e.target.value)} />
-          </Field>
         </section>
 
         <section className="card panel inv-section" aria-labelledby="ed-det">

@@ -1609,11 +1609,6 @@ h2.kpi-label {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.inv-note {
-  padding: 0 18px 14px;
-  font-size: 0.78rem;
-  color: var(--text-muted);
-}
 .inv-lines {
   width: 100%;
   border-collapse: separate;
