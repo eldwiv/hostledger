@@ -116,7 +116,7 @@ export function Bookings() {
         </div>
       )}
       {conflicts.length > 0 && (
-        <div className="banner banner-warn conflicts" role="status">
+        <div className="banner banner-bad conflicts" role="status">
           <div>
             <strong>
               Conflicts: {conflicts.length} double booking{conflicts.length === 1 ? '' : 's'}
