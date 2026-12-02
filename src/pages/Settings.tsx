@@ -7,6 +7,45 @@ import { CURRENCIES } from '../lib/format';
 import { emptyDb, type ThemePref } from '../lib/types';
 import { MIN_PASSPHRASE } from '../lib/syncFeed';
 
+function BookingSettingsPanel() {
+  const db = useReadyDb();
+  const { updateSettings } = useData();
+  const [pct, setPct] = useState(db.settings.depositPercent === null ? '' : String(db.settings.depositPercent));
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  return (
+    <Panel title="Bookings" info="Direct bookings can take a deposit. Airbnb and Booking.com bookings are recorded as one platform payout instead.">
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (pct.trim() === '') {
+            updateSettings({ depositPercent: null });
+            return setMsg({ ok: true, text: 'Saved. The deposit field will start empty.' });
+          }
+          const v = Number(pct);
+          if (!Number.isFinite(v) || v <= 0 || v > 100) return setMsg({ ok: false, text: 'Enter a percentage between 1 and 100, or leave it empty.' });
+          updateSettings({ depositPercent: v });
+          setMsg({ ok: true, text: `Saved. New direct bookings will pre-fill a ${v}% deposit.` });
+        }}
+      >
+        <Field label="Default deposit for direct bookings (%)" htmlFor="s-deposit" hint="Pre-fills “Deposit received” when you add a booking. Leave empty for no default.">
+          <input id="s-deposit" inputMode="decimal" value={pct} onChange={(e) => setPct(e.target.value)} />
+        </Field>
+        {msg && (
+          <p className={msg.ok ? 'form-ok' : 'form-error'} role={msg.ok ? 'status' : 'alert'}>
+            {msg.text}
+          </p>
+        )}
+        <div className="form-actions">
+          <button type="submit" className="btn btn-primary">
+            Save booking settings
+          </button>
+        </div>
+      </form>
+    </Panel>
+  );
+}
+
 function InvoiceSettingsPanel() {
   const db = useReadyDb();
   const { updateSettings } = useData();
@@ -216,6 +255,8 @@ export function Settings() {
             </select>
           </Field>
         </Panel>
+
+        <BookingSettingsPanel />
 
         <InvoiceSettingsPanel />
 

@@ -1,6 +1,6 @@
 import { formatDate } from '../lib/dates';
 import { amountPaid, balanceDue, displayStatus, invoiceTotal, paymentMethodLabel, STATUS_LABEL, type DisplayStatus } from '../lib/invoices';
-import { bannerContent, PILL_TONE } from '../lib/invoiceView';
+import { bannerContent, dueText, PILL_TONE } from '../lib/invoiceView';
 import { bookingNights } from '../lib/metrics';
 import { formatMinor, formatMinorPlain, lineTotal } from '../lib/money';
 import type { Db, Invoice } from '../lib/types';
@@ -48,7 +48,7 @@ export function InvoiceDocument({ inv, db, today }: { inv: Invoice; db: Db; toda
         </dl>
       </header>
 
-      <StatusBanner inv={inv} status={status} today={today} money={money} />
+      <StatusBanner inv={inv} status={status} today={today} money={money} booking={booking} />
 
       <div className={`inv-cards${property || booking ? '' : ' inv-cards-single'}`}>
         <section className="inv-card" aria-labelledby="inv-card-customer">
@@ -147,10 +147,18 @@ export function InvoiceDocument({ inv, db, today }: { inv: Invoice; db: Db; toda
           <ol className="inv-timeline">
             {inv.payments.map((p) => (
               <li key={p.id} className="done">
-                <p className="inv-step-title">Payment received {money(p.amount)}</p>
+                <p className="inv-step-title">
+                  {p.label ?? 'Payment'} received {money(p.amount)}
+                </p>
                 <p className="inv-step-caption">
-                  {formatDate(p.date)} · {paymentMethodLabel(p.method)}
-                  {p.reference && ` · ${p.reference}`} · <span className="nowrap">{p.receiptNumber}</span>
+                  {[formatDate(p.date), paymentMethodLabel(p.method)].filter(Boolean).join(' · ')}
+                  {p.reference && ` · ${p.reference}`}
+                  {p.receiptNumber && (
+                    <>
+                      {' · '}
+                      <span className="nowrap">{p.receiptNumber}</span>
+                    </>
+                  )}
                 </p>
               </li>
             ))}
@@ -160,7 +168,7 @@ export function InvoiceDocument({ inv, db, today }: { inv: Invoice; db: Db; toda
                   {inv.payments.length ? 'Balance' : 'Amount due'} {money(balance)}
                 </p>
                 <p className="inv-step-caption">
-                  {status === 'overdue' ? `Was due ${formatDate(inv.dueDate)}` : `Due ${formatDate(inv.dueDate)}`}
+                  {status === 'overdue' ? dueText(inv, booking, 'Was due') : dueText(inv, booking)}
                   {inv.status === 'draft' && ', once issued'}
                 </p>
               </li>
@@ -190,7 +198,7 @@ export function InvoiceDocument({ inv, db, today }: { inv: Invoice; db: Db; toda
           <div className="inv-callout">
             <div>
               <p className="strong">Balance due</p>
-              <p className="muted small">{inv.status === 'void' ? 'Void' : balance > 0 ? `Due ${formatDate(inv.dueDate)}` : 'Nothing left to pay'}</p>
+              <p className="muted small">{inv.status === 'void' ? 'Void' : balance > 0 ? dueText(inv, booking) : 'Nothing left to pay'}</p>
             </div>
             <p className={`inv-callout-amount${balance > 0 ? '' : ' settled'}`}>{money(balance)}</p>
           </div>
@@ -217,8 +225,20 @@ function StatusPill({ status }: { status: DisplayStatus }) {
   return <span className={`inv-pill inv-pill-${PILL_TONE[status]}`}>{STATUS_LABEL[status]}</span>;
 }
 
-function StatusBanner({ inv, status, today, money }: { inv: Invoice; status: DisplayStatus; today: string; money: (m: number) => string }) {
-  const c = bannerContent(inv, today, money);
+function StatusBanner({
+  inv,
+  status,
+  today,
+  money,
+  booking,
+}: {
+  inv: Invoice;
+  status: DisplayStatus;
+  today: string;
+  money: (m: number) => string;
+  booking?: Db['bookings'][number];
+}) {
+  const c = bannerContent(inv, today, money, booking);
   return (
     <section className={`inv-banner inv-banner-${status}`} aria-label="Invoice status">
       <span className="inv-ring" aria-hidden="true" />

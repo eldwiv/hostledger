@@ -22,18 +22,24 @@ export function Insights() {
   const range = useMemo(() => resolvePeriod(period, today), [period, today]);
 
   const data = useMemo(() => {
-    const k = computeKpis(db, range);
+    const k = computeKpis(db, range, { today });
     // The current month is still in progress, so it is left out of month-vs-month comparisons.
     const months = completedMonths(db, range, today);
     const busiest = [...months].filter((m) => m.occupancy !== null).sort((a, b) => (b.occupancy ?? 0) - (a.occupancy ?? 0))[0];
     const quietest = [...months].filter((m) => m.occupancy !== null).sort((a, b) => (a.occupancy ?? 0) - (b.occupancy ?? 0))[0];
     const bestRate = [...months].filter((m) => m.adr !== null).sort((a, b) => (b.adr ?? 0) - (a.adr ?? 0))[0];
-    const byNet = propertyComparison(db, range, 'netProfit');
+    const byNet = propertyComparison(db, range, 'netProfit', { profitFrom: 'received', today });
+    const bookedNet = new Map(propertyComparison(db, range, 'netProfit').map((r) => [r.id, r.netProfit]));
     const cats = chargesByCategory(db.charges, range);
     const inRange = db.bookings.filter((b) => b.checkIn >= range.start && b.checkIn < range.end);
     const confirmed = inRange.filter((b) => b.status === 'confirmed');
     const channels = new Map<Channel, number>();
-    for (const b of db.bookings.filter((x) => x.status === 'confirmed')) channels.set(b.channel, (channels.get(b.channel) ?? 0) + revenueInRange(b, range));
+    // "Direct (other)" bookings (stored channel 'other') count as direct.
+    for (const b of db.bookings.filter((x) => x.status === 'confirmed')) {
+      const ch: Channel = b.channel === 'other' ? 'direct' : b.channel;
+      channels.set(ch, (channels.get(ch) ?? 0) + revenueInRange(b, range));
+    }
+    const hasOther = db.bookings.some((x) => x.status === 'confirmed' && x.channel === 'other' && revenueInRange(x, range) > 0);
     const channelRows = [...channels.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
     return {
       k,
@@ -41,12 +47,15 @@ export function Insights() {
       quietest,
       bestRate,
       byNet,
+      bookedNet,
+      hasOther,
       cats,
       stays: confirmed.length,
       avgStay: safeDivide(confirmed.reduce((s, b) => s + bookingNights(b), 0), confirmed.length),
       cancelRate: safeDivide(inRange.length - confirmed.length, inRange.length),
       channelRows,
       margin: safeDivide(k.netProfit, k.grossRevenue),
+      marginReceived: safeDivide(k.profitFromReceived, k.received),
       completedMonthCount: months.length,
       utilities: utilityCostPerNight(db, range),
     };
@@ -79,8 +88,8 @@ export function Insights() {
           <Panel title="Highlights" className="span-2">
             <ul className="insights">
               <li>
-                Profit margin after charges and estimated tax: <strong>{formatPct(data.margin)}</strong> ({money(data.k.netProfit)} on{' '}
-                {money(data.k.grossRevenue)}).
+                Profit after charges and estimated tax: <strong>{money(data.k.profitFromReceived)}</strong> from {money(data.k.received)} received (
+                {formatPct(data.marginReceived)}). Booked: {money(data.k.netProfit)} on {money(data.k.grossRevenue)} ({formatPct(data.margin)}).
               </li>
               {data.busiest && data.quietest && data.busiest !== data.quietest && (
                 <li>
@@ -96,7 +105,7 @@ export function Insights() {
               )}
               {data.byNet.length > 1 && (
                 <li>
-                  Most profitable property: <strong>{data.byNet[0].name}</strong> ({money(data.byNet[0].netProfit)}). Least:{' '}
+                  Most profitable property (received): <strong>{data.byNet[0].name}</strong> ({money(data.byNet[0].netProfit)}). Least:{' '}
                   <strong>{data.byNet[data.byNet.length - 1].name}</strong> ({money(data.byNet[data.byNet.length - 1].netProfit)}).
                 </li>
               )}
@@ -125,7 +134,7 @@ export function Insights() {
                   return (
                     <li key={ch}>
                       <div className="bar-list-row">
-                        <span>{CHANNEL_LABEL[ch]}</span>
+                        <span>{ch === 'direct' && data.hasOther ? 'Direct, incl. Direct (other)' : CHANNEL_LABEL[ch]}</span>
                         <span className="num">
                           {money(v)} <span className="muted">· {formatPct(share, 0)}</span>
                         </span>
@@ -147,7 +156,7 @@ export function Insights() {
             {data.utilities.every((u) => u.total === 0) ? (
               <EmptyState title="No utility charges in this period">Record Electricity, Water or Utilities charges against a property.</EmptyState>
             ) : (
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0} role="region" aria-label="Utility cost per booked night">
                 <table className="table table-compact">
                   <caption className="sr-only">Utility cost per booked night by property</caption>
                   <thead>
@@ -177,7 +186,7 @@ export function Insights() {
             )}
           </Panel>
           <Panel title="Per-property summary">
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0} role="region" aria-label="Per-property summary">
               <table className="table table-compact">
                 <caption className="sr-only">Per-property summary</caption>
                 <thead>
@@ -185,7 +194,8 @@ export function Insights() {
                     <th scope="col">Property</th>
                     <th scope="col" className="num">Revenue</th>
                     <th scope="col" className="num">Occupancy</th>
-                    <th scope="col" className="num">Net</th>
+                    <th scope="col" className="num">Profit (received)</th>
+                    <th scope="col" className="num">Profit (booked)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -195,6 +205,7 @@ export function Insights() {
                       <td className="num">{money(r.revenue)}</td>
                       <td className="num">{formatPct(r.occupancy)}</td>
                       <td className={`num${r.netProfit < 0 ? ' neg' : ''}`}>{money(r.netProfit)}</td>
+                      <td className={`num${(data.bookedNet.get(r.id) ?? 0) < 0 ? ' neg' : ''}`}>{money(data.bookedNet.get(r.id) ?? 0)}</td>
                     </tr>
                   ))}
                 </tbody>

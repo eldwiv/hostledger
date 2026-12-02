@@ -1,5 +1,24 @@
 import { addDays, addMonths, startOfMonth } from '../lib/dates';
-import type { Booking, Channel, Charge, Cleaner, Db, ISODate, Property, RecurringCharge } from '../lib/types';
+import { isPlatformChannel, payoutDateFor } from '../lib/bookingPayments';
+import type { Booking, BookingPayment, Channel, Charge, Cleaner, Db, ISODate, Property, RecurringCharge } from '../lib/types';
+
+/**
+ * Sample payments: platform bookings get one payout for the total the day after check-in (expected until then); direct stays get a 30% deposit two
+ * weeks before check-in and the balance at check-in (once that date has passed); cancelled direct stays
+ * keep their deposit. All labelled demo via the booking.
+ */
+function demoPayments(bookingId: string, channel: Channel, checkIn: ISODate, amount: number, today: ISODate, cancelled: boolean): BookingPayment[] {
+  const at = (d: ISODate) => (d <= today ? d : today);
+  if (isPlatformChannel(channel)) {
+    if (cancelled) return [];
+    const payoutOn = payoutDateFor(checkIn);
+    return [{ id: `${bookingId}_p1`, type: 'platform', amount, date: payoutOn, method: 'platform', reference: '', status: payoutOn <= today ? 'received' : 'expected' }];
+  }
+  const deposit = Math.round((amount * 0.3) / 100) * 100;
+  const out: BookingPayment[] = [{ id: `${bookingId}_p1`, type: 'deposit', amount: deposit, date: at(addDays(checkIn, -14)), method: 'mpesa', reference: '' }];
+  if (!cancelled && checkIn <= today) out.push({ id: `${bookingId}_p2`, type: 'balance', amount: amount - deposit, date: checkIn, method: 'mpesa', reference: '' });
+  return out;
+}
 
 /**
  * Sample data for exploring the app. Every record is tagged source: 'demo' and shown with a
@@ -36,6 +55,7 @@ export function buildDemoData(today: ISODate): Pick<Db, 'properties' | 'bookings
       const checkOut = addDays(d, nights);
       const cancelled = rand() < 0.05;
       const amount = Math.round((rates[p.id] * nights * (0.85 + rand() * 0.35)) / 100) * 100;
+      const channel = channels[Math.floor(rand() * channels.length)];
       bookings.push({
         id: `demo_b${++n}`,
         propertyId: p.id,
@@ -43,9 +63,9 @@ export function buildDemoData(today: ISODate): Pick<Db, 'properties' | 'bookings
         checkIn: d,
         checkOut,
         amount,
-        channel: channels[Math.floor(rand() * channels.length)],
+        channel,
         status: cancelled ? 'cancelled' : 'confirmed',
-        payoutReceived: checkOut <= today,
+        payments: demoPayments(`demo_b${n}`, channel, d, amount, today, cancelled),
         cleanerId: rand() < 0.8 ? cleaners[Math.floor(rand() * 2)].id : null,
         notes: '',
         source: 'demo',

@@ -23,19 +23,45 @@ export interface Booking {
   guestName: string;
   checkIn: ISODate;
   checkOut: ISODate;
-  /** Total booking income for the stay, before charges and tax. */
+  /** Total for the stay: what the guest pays in all, before charges and tax. */
   amount: number;
   channel: Channel;
   status: BookingStatus;
-  /** Payout has already been received (even if checkout has not passed yet). */
-  payoutReceived: boolean;
+  /** Legacy (before payments were tracked). Kept on stored bookings, never deleted, no longer read. */
+  payoutReceived?: boolean;
   cleanerId: string | null;
   notes: string;
-  /** Optional; older saved bookings don't have these fields. */
+  /** Legacy booking-level method and reference; copied into the first payment when migrating. */
   paymentMethod?: PaymentMethod | null;
   /** e.g. an M-Pesa transaction code. */
   paymentRef?: string;
+  /**
+   * Money received for this stay. Paid so far, balance due and payment status are always
+   * calculated from this list, never stored. Missing only on data saved before payments existed
+   * (filled in by migratePayments on load).
+   */
+  payments?: BookingPayment[];
   source: RecordSource;
+}
+
+export type BookingPaymentType = 'deposit' | 'balance' | 'full' | 'platform' | 'refund';
+
+export interface BookingPayment {
+  id: string;
+  type: BookingPaymentType;
+  /** Always positive, in the workspace currency; a refund is subtracted. */
+  amount: number;
+  date: ISODate;
+  method: PaymentMethod | null;
+  reference: string;
+  /** Created automatically from a booking saved before payments existed. */
+  migrated?: boolean;
+  /** Platform payouts start as 'expected' and don't count as received until marked received. Absent = received. */
+  status?: 'expected' | 'received';
+  /** Permanent receipt number, given once the payment is received; reused by every invoice that shows it. */
+  receiptNumber?: string;
+  /** Migrated payment for a stay that was still ahead: waiting for the owner to confirm what was actually paid. */
+  needsReview?: boolean;
 }
 
 export type PaymentMethod = 'mpesa' | 'card' | 'bank' | 'platform' | 'cash';
@@ -136,6 +162,8 @@ export interface Settings {
   syncPassphrase: string;
   lastSync: SyncStatus | null;
   invoice: InvoiceSettings;
+  /** Pre-fills "Deposit received" for direct bookings as a % of the total. Null = no default. */
+  depositPercent: number | null;
 }
 
 export interface InvoiceSettings {
@@ -196,17 +224,20 @@ export interface InvoicePayment {
   receiptNumber: string;
   date: ISODate;
   amount: number;
-  method: PaymentMethod | 'other';
+  /** null = not recorded (payments copied from a booking can have no method). */
+  method: PaymentMethod | 'other' | null;
   reference: string;
   note: string;
   recordedAt: string;
+  /** Set on payments copied from a booking: Deposit, Balance, Platform payout. */
+  label?: string;
 }
 
 export type DeliveryChannel = 'email' | 'whatsapp' | 'share' | 'download' | 'other';
 
 export interface InvoiceEvent {
   at: string;
-  type: 'created' | 'issued' | 'sent' | 'delivery_failed' | 'payment' | 'payment_removed' | 'voided' | 'due_date_changed';
+  type: 'created' | 'issued' | 'sent' | 'delivery_failed' | 'payment' | 'payment_removed' | 'voided' | 'due_date_changed' | 'closed' | 'reopened';
   detail: string;
 }
 
@@ -226,6 +257,10 @@ export interface Invoice {
   paymentInstructions: string;
   propertyId: string | null;
   bookingId: string | null;
+  /** True for invoices created from a booking after payments were tracked: their payments follow the booking's. */
+  fromBookingPayments?: boolean;
+  /** Set when the booking was cancelled and what was paid is kept: nothing more is due. */
+  closed?: { note: string; at: string } | null;
   delivery: 'not_sent' | 'sent' | 'failed';
   payments: InvoicePayment[];
   voidReason: string | null;
@@ -245,6 +280,7 @@ export const DEFAULT_SETTINGS: Settings = {
   userEmail: '',
   syncPassphrase: '',
   lastSync: null,
+  depositPercent: null,
   invoice: {
     businessName: '',
     businessDetails: '',

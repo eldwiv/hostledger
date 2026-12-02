@@ -24,6 +24,9 @@ function draftFromBooking(db: Db, bookingId: string, today: string, at: string):
     customer: { ...d.customer, name: b.guestName },
     propertyId: b.propertyId,
     bookingId: b.id,
+    // Its payments follow the booking's (deposit, balance, platform payout); the balance is due at check-in.
+    fromBookingPayments: true,
+    dueDate: b.checkIn >= d.issueDate ? b.checkIn : d.issueDate,
     lines: [
       {
         id: d.lines[0].id,

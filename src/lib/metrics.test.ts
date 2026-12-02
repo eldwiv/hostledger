@@ -185,13 +185,15 @@ describe('compare', () => {
 
 describe('cashPosition', () => {
   const today = '2026-03-15';
+  const pay = (id: string, type: 'deposit' | 'balance' | 'platform' | 'refund', amount: number, date: string) => ({ id, type, amount, date, method: null, reference: '' });
   const d = db({
     properties: [prop('p1')],
     bookings: [
-      booking({ checkIn: '2026-03-01', checkOut: '2026-03-05', amount: 400 }), // checked out: received
-      booking({ checkIn: '2026-03-20', checkOut: '2026-03-22', amount: 200, payoutReceived: true }), // paid early
-      booking({ checkIn: '2026-03-14', checkOut: '2026-03-18', amount: 300 }), // receivable
-      booking({ checkIn: '2026-04-01', checkOut: '2026-04-03', amount: 999, status: 'cancelled' }),
+      booking({ checkIn: '2026-03-01', checkOut: '2026-03-05', amount: 400, payments: [pay('a1', 'deposit', 100, '2026-02-20'), pay('a2', 'balance', 300, '2026-03-01')] }),
+      booking({ checkIn: '2026-03-20', checkOut: '2026-03-22', amount: 200, payments: [pay('b1', 'deposit', 50, '2026-03-10')] }), // owes 150
+      booking({ checkIn: '2026-03-14', checkOut: '2026-03-18', amount: 300, payments: [] }), // owes 300
+      booking({ checkIn: '2026-04-01', checkOut: '2026-04-03', amount: 999, status: 'cancelled', payments: [pay('c1', 'deposit', 90, '2026-03-02'), pay('c2', 'refund', 90, '2026-03-03')] }),
+      booking({ checkIn: '2026-04-05', checkOut: '2026-04-07', amount: 500, status: 'cancelled', payments: [pay('d1', 'deposit', 120, '2026-03-04')] }), // deposit kept
     ],
     charges: [
       charge({ amount: 100, paid: true, date: '2026-03-02' }),
@@ -201,17 +203,20 @@ describe('cashPosition', () => {
     settings: { ...emptyDb().settings, taxRate: 10, taxBasis: 'gross' },
   });
 
-  it('follows the documented formulas', () => {
+  it('uses payments received and balances still owed', () => {
     const c = cashPosition(d, today);
-    expect(c.cashOnHand).toBe(600 - 100);
-    expect(c.receivable).toBe(300);
+    // received: 100 + 300 + 50 + (90 - 90) + 120 = 570
+    expect(c.received).toBe(570);
+    expect(c.cashOnHand).toBe(570 - 100);
+    // expected: 150 + 300 (cancelled bookings owe nothing)
+    expect(c.expected).toBe(450);
     expect(c.unpaidCharges).toBe(120);
     expect(c.overdue).toBe(50);
     expect(c.overdueCount).toBe(1);
-    // YTD (through today): 400 + 2 of 4 nights of the 300 stay (150); the 200 stay starts after today.
+    // YTD tax on booked revenue (unchanged): 400 + 2 of 4 nights of the 300 stay (150) = 550 -> 55
     expect(c.estimatedTaxDue).toBeCloseTo(55);
     expect(c.payables).toBeCloseTo(120 + 55);
-    expect(c.projectedNet).toBeCloseTo(500 + 300 - 175);
+    expect(c.projectedNet).toBeCloseTo(470 + 450 - 175);
   });
 
   it('subtracts recorded tax payments from tax due, never below zero', () => {
@@ -222,6 +227,12 @@ describe('cashPosition', () => {
   it('is all zeros for an empty workspace', () => {
     const c = cashPosition(emptyDb(), today);
     expect(Object.values(c).every((v) => v === 0)).toBe(true);
+  });
+
+  it('computes received and profit from received for a period', () => {
+    const k = computeKpis(d, { start: '2026-03-01', end: '2026-04-01' });
+    expect(k.received).toBe(300 + 50 + 0 + 120); // payments dated in March, net of refunds
+    expect(k.profitFromReceived).toBeCloseTo(470 - k.charges - 47);
   });
 });
 

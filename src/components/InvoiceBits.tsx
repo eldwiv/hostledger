@@ -6,6 +6,7 @@ import { Badge } from './States';
 const TONE: Record<DisplayStatus, 'neutral' | 'good' | 'warn' | 'bad' | 'info'> = {
   draft: 'neutral',
   void: 'neutral',
+  closed: 'neutral',
   paid: 'good',
   overdue: 'bad',
   partial: 'warn',

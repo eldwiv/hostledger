@@ -1,6 +1,6 @@
 import { formatDate } from './dates';
 import { amountPaid, balanceDue, displayStatus, invoiceTotal, paymentMethodLabel, STATUS_LABEL } from './invoices';
-import { bannerContent, PILL_TONE } from './invoiceView';
+import { bannerContent, dueText, PILL_TONE } from './invoiceView';
 import { bookingNights } from './metrics';
 import { formatMinor, formatMinorPlain, lineTotal } from './money';
 import { A4, hex, PdfDoc, textWidth, wrapText } from './pdf';
@@ -119,7 +119,7 @@ export function renderInvoicePdf(inv: Invoice, ctx: InvoicePdfContext = {}): Uin
   let y = Math.max(hy, my) + 14;
 
   // Status banner.
-  const b = bannerContent(inv, today, money);
+  const b = bannerContent(inv, today, money, ctx.booking);
   const tone =
     status === 'paid'
       ? { bg: C.goodBg, ink: C.good, ring: C.good, ringFill: true }
@@ -213,7 +213,7 @@ export function renderInvoicePdf(inv: Invoice, ctx: InvoicePdfContext = {}): Uin
   // Payment schedule (left) and totals (right).
   type Step = { title: string; caption: string; done: boolean };
   const steps: Step[] = inv.payments.map((p) => ({
-    title: `Payment received ${money(p.amount)}`,
+    title: `${p.label ?? 'Payment'} received ${money(p.amount)}`,
     caption: [formatDate(p.date), paymentMethodLabel(p.method), p.reference, p.receiptNumber].filter((x) => x && x.trim()).join(' · '),
     done: true,
   }));
@@ -221,7 +221,7 @@ export function renderInvoicePdf(inv: Invoice, ctx: InvoicePdfContext = {}): Uin
   else if (balance > 0)
     steps.push({
       title: `${inv.payments.length ? 'Balance' : 'Amount due'} ${money(balance)}`,
-      caption: `${status === 'overdue' ? 'Was due' : 'Due'} ${formatDate(inv.dueDate)}${inv.status === 'draft' ? ', once issued' : ''}`,
+      caption: `${dueText(inv, ctx.booking, status === 'overdue' ? 'Was due' : 'Due')}${inv.status === 'draft' ? ', once issued' : ''}`,
       done: false,
     });
   const leftW = W * 0.46;
@@ -273,7 +273,7 @@ export function renderInvoicePdf(inv: Invoice, ctx: InvoicePdfContext = {}): Uin
   const calloutH = 50;
   doc.box(tx, ty, RIGHT - tx, calloutH, { fill: C.cream, stroke: C.goldLine, lineWidth: 1, radius: 8 });
   doc.text(tx + 14, ty + 21, 'Balance due', { size: 11, font: 'bold', color: C.navy });
-  doc.text(tx + 14, ty + 35, inv.status === 'void' ? 'Void' : balance > 0 ? `Due ${formatDate(inv.dueDate)}` : 'Nothing left to pay', {
+  doc.text(tx + 14, ty + 35, inv.status === 'void' ? 'Void' : balance > 0 ? dueText(inv, ctx.booking) : 'Nothing left to pay', {
     size: 8.5,
     color: C.muted,
   });
@@ -330,7 +330,7 @@ export function renderReceiptPdf(inv: Invoice, p: InvoicePayment): Uint8Array {
   doc.text(RIGHT - 12, y + 26, fmt(p.amount), { size: 20, font: 'bold', align: 'right' });
   y += 66;
   const rows: [string, string][] = [
-    ['Payment method', paymentMethodLabel(p.method)],
+    ['Payment method', paymentMethodLabel(p.method) || 'Not recorded'],
     ['Reference', p.reference || '-'],
     ['Invoice total', fmt(invoiceTotal(inv))],
     ['Balance after this payment', fmt(balanceAfter(inv, p.id))],

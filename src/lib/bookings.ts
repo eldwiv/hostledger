@@ -45,8 +45,12 @@ export function matchesBookingSearch(b: Booking, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
   if (b.guestName.toLowerCase().includes(q)) return true;
-  const ref = (b.paymentRef ?? '').replace(/\s+/g, '').toLowerCase();
-  return ref !== '' && ref.includes(q.replace(/\s+/g, ''));
+  const needle = q.replace(/\s+/g, '');
+  const refs = [b.paymentRef ?? '', ...(b.payments ?? []).map((p) => p.reference)];
+  return refs.some((r) => {
+    const ref = r.replace(/\s+/g, '').toLowerCase();
+    return ref !== '' && ref.includes(needle);
+  });
 }
 
 /**

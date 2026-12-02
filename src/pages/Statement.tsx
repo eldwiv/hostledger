@@ -5,7 +5,8 @@ import { Badge, EmptyState } from '../components/States';
 import { useData, useReadyDb } from '../data/DataContext';
 import { addDays, addMonths, formatDate, iso, parts, startOfMonth } from '../lib/dates';
 import { formatNumber, formatPct } from '../lib/format';
-import { CHANNEL_LABEL, PAYMENT_METHOD_LABEL } from '../lib/labels';
+import { CHANNEL_LABEL } from '../lib/labels';
+import { balanceDue, paymentStatusLabel } from '../lib/bookingPayments';
 import { propertyStatement } from '../lib/statement';
 
 type Preset = { key: string; label: string; from: string; to: string };
@@ -37,7 +38,7 @@ export function Statement() {
   const to = isDate(params.get('to')) ? params.get('to')! : ps[0].to;
   const [err, setErr] = useState<string | null>(null);
   const valid = to >= from;
-  const st = useMemo(() => (valid ? propertyStatement(db, id, { start: from, end: addDays(to, 1) }) : null), [db, id, from, to, valid]);
+  const st = useMemo(() => (valid ? propertyStatement(db, id, { start: from, end: addDays(to, 1) }, today) : null), [db, id, from, to, valid, today]);
   const property = db.properties.find((p) => p.id === id);
 
   const setRange = (f: string, t: string) => {
@@ -134,20 +135,30 @@ export function Statement() {
             <h3 id="st-sum">Summary</h3>
             <dl className="statement-summary">
               <div>
-                <dt>Gross revenue</dt>
+                <dt>Gross revenue (booked)</dt>
                 <dd>{money(k.grossRevenue)}</dd>
+              </div>
+              <div>
+                <dt>Received in period</dt>
+                <dd>{money(k.received)}</dd>
               </div>
               <div>
                 <dt>Charges</dt>
                 <dd>− {money(k.charges)}</dd>
               </div>
               <div>
-                <dt>Estimated tax ({db.settings.taxRate}% of {db.settings.taxBasis === 'gross' ? 'gross revenue' : 'profit'})</dt>
-                <dd>− {money(k.estimatedTax)}</dd>
+                <dt>Estimated tax on received ({db.settings.taxRate}% of {db.settings.taxBasis === 'gross' ? 'gross' : 'profit'})</dt>
+                <dd>− {money(k.estimatedTaxOnReceived)}</dd>
               </div>
               <div className="statement-total">
-                <dt>Net result</dt>
-                <dd className={k.netProfit < 0 ? 'neg' : undefined}>{money(k.netProfit)}</dd>
+                <dt>Net result (received)</dt>
+                <dd className={k.profitFromReceived < 0 ? 'neg' : undefined}>{money(k.profitFromReceived)}</dd>
+              </div>
+              <div>
+                <dt>Net result (booked)</dt>
+                <dd className={k.netProfit < 0 ? 'neg' : undefined}>
+                  {money(k.netProfit)} <span className="muted small">(tax on booked {money(k.estimatedTax)})</span>
+                </dd>
               </div>
               <div>
                 <dt>Occupancy</dt>
@@ -175,7 +186,7 @@ export function Statement() {
                       <th scope="col">Guest</th>
                       <th scope="col">Stay</th>
                       <th scope="col">Channel</th>
-                      <th scope="col">Payment</th>
+                      <th scope="col">Payment status</th>
                       <th scope="col" className="num">Nights in period</th>
                       <th scope="col" className="num">Revenue</th>
                     </tr>
@@ -190,8 +201,8 @@ export function Statement() {
                         </td>
                         <td>{CHANNEL_LABEL[b.channel]}</td>
                         <td>
-                          {b.paymentMethod ? PAYMENT_METHOD_LABEL[b.paymentMethod] : '-'}
-                          {b.paymentRef && <span className="mono"> {b.paymentRef}</span>}
+                          {paymentStatusLabel(b, today)}
+                          {balanceDue(b, today) > 0 && <span className="muted small"> · balance {money(balanceDue(b, today))}</span>}
                         </td>
                         <td className="num">{nights}</td>
                         <td className="num">{money(revenue)}</td>
@@ -250,7 +261,8 @@ export function Statement() {
 
           <footer className="statement-foot muted small">
             <p>
-              Revenue is booking income spread evenly across each stay's nights; stays crossing the period edge are split. Charges are those assigned to
+              Booked revenue is each stay's total spread evenly across its nights; stays crossing the period edge are split. Received is the payments
+              dated in the period (expected platform payouts not included), minus refunds. Charges are those assigned to
               this property (portfolio-wide charges are not included). Estimated tax uses the rate set in the app and is not tax advice.
               {st.taxPaid > 0 && ` Tax payments recorded in this period: ${money(st.taxPaid)} (not deducted above).`}
             </p>
