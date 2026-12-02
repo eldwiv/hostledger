@@ -29,6 +29,7 @@ import {
 import { PAYMENT_METHOD_LABEL } from '../lib/labels';
 import { formatMinor, lineTotal, minorToInput, parseMoney } from '../lib/money';
 import type { Db, DeliveryChannel, Invoice, InvoicePayment } from '../lib/types';
+import { TableWrap } from '../components/TableWrap';
 
 type Dialog = null | 'issue' | 'send' | 'payment' | 'void' | 'failed' | 'due' | { remove: InvoicePayment };
 
@@ -204,7 +205,7 @@ export function InvoiceDetail() {
                 </p>
               ))}
           </div>
-          <div className="table-wrap">
+          <TableWrap label="Line items table">
             <table className="table table-compact">
               <caption className="sr-only">Line items</caption>
               <thead>
@@ -250,7 +251,7 @@ export function InvoiceDetail() {
                 </tr>
               </tfoot>
             </table>
-          </div>
+          </TableWrap>
           {inv.paymentInstructions.trim() && (
             <div>
               <p className="muted small strong">HOW TO PAY</p>

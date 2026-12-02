@@ -7,6 +7,7 @@ import { addDays, addMonths, formatDate, iso, parts, startOfMonth } from '../lib
 import { formatNumber, formatPct } from '../lib/format';
 import { CHANNEL_LABEL, PAYMENT_METHOD_LABEL } from '../lib/labels';
 import { propertyStatement } from '../lib/statement';
+import { TableWrap } from '../components/TableWrap';
 
 type Preset = { key: string; label: string; from: string; to: string };
 
@@ -167,7 +168,7 @@ export function Statement() {
             {st.lines.length === 0 ? (
               <p className="muted">No confirmed stays in this period.</p>
             ) : (
-              <div className="table-wrap">
+              <TableWrap label="Revenue by booking table">
                 <table className="table table-compact">
                   <caption className="sr-only">Revenue by booking</caption>
                   <thead>
@@ -207,7 +208,7 @@ export function Statement() {
                     </tr>
                   </tfoot>
                 </table>
-              </div>
+              </TableWrap>
             )}
           </section>
 
@@ -216,7 +217,7 @@ export function Statement() {
             {st.categories.length === 0 ? (
               <p className="muted">No charges assigned to this property in this period.</p>
             ) : (
-              <div className="table-wrap">
+              <TableWrap label="Charges by category table">
                 <table className="table table-compact">
                   <caption className="sr-only">Charges by category</caption>
                   <thead>
@@ -244,7 +245,7 @@ export function Statement() {
                     </tr>
                   </tfoot>
                 </table>
-              </div>
+              </TableWrap>
             )}
           </section>
 

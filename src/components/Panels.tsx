@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { Comparison } from '../lib/metrics';
 import { formatPct } from '../lib/format';
 import { InfoTip } from './InfoTip';
+import { TableWrap } from './TableWrap';
 
 export function Panel({
   title,
@@ -92,7 +93,7 @@ export function DataTableToggle({ caption, columns, rows }: { caption: string; c
   return (
     <details className="chart-table">
       <summary>Show data as table</summary>
-      <div className="table-wrap">
+      <TableWrap label={`${caption} table`}>
         <table className="table table-compact">
           <caption className="sr-only">{caption}</caption>
           <thead>
@@ -122,7 +123,7 @@ export function DataTableToggle({ caption, columns, rows }: { caption: string; c
             ))}
           </tbody>
         </table>
-      </div>
+      </TableWrap>
     </details>
   );
 }

@@ -7,6 +7,7 @@ import { formatDate } from '../lib/dates';
 import { newId } from '../lib/format';
 import { upcomingCheckIns } from '../lib/metrics';
 import type { Cleaner } from '../lib/types';
+import { TableWrap } from '../components/TableWrap';
 
 export function Cleaners() {
   const db = useReadyDb();
@@ -46,7 +47,7 @@ export function Cleaners() {
           </EmptyState>
         </div>
       ) : (
-        <div className="card table-wrap">
+        <TableWrap label="Cleaners table" className="card">
           <table className="table">
             <caption className="sr-only">Cleaners</caption>
             <thead>
@@ -96,7 +97,7 @@ export function Cleaners() {
               })}
             </tbody>
           </table>
-        </div>
+        </TableWrap>
       )}
       <Modal title={editing ? 'Edit cleaner' : 'Add cleaner'} open={adding || !!editing} onClose={close}>
         <CleanerForm

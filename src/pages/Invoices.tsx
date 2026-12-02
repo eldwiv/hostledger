@@ -8,6 +8,7 @@ import { useData, useReadyDb } from '../data/DataContext';
 import { formatDate } from '../lib/dates';
 import { balanceDue, invoiceSummary, invoiceTotal, matchesInvoiceSearch, matchesStatusFilter, type StatusFilter } from '../lib/invoices';
 import { formatMinor } from '../lib/money';
+import { TableWrap } from '../components/TableWrap';
 
 const FILTERS: { value: StatusFilter; label: string }[] = [
   { value: 'all', label: 'All invoices' },
@@ -116,7 +117,7 @@ export function Invoices() {
           </EmptyState>
         </div>
       ) : (
-        <div className="card table-wrap">
+        <TableWrap label="Invoices table" className="card">
           <table className="table">
             <caption className="sr-only">Invoices</caption>
             <thead>
@@ -152,7 +153,7 @@ export function Invoices() {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableWrap>
       )}
     </div>
   );

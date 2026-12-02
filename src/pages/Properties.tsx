@@ -8,6 +8,7 @@ import { addMonths, formatDate, startOfMonth } from '../lib/dates';
 import { newId, formatPct } from '../lib/format';
 import { computeKpis } from '../lib/metrics';
 import type { Property } from '../lib/types';
+import { TableWrap } from '../components/TableWrap';
 
 export function useNewParam(): [boolean, () => void] {
   const [params, setParams] = useSearchParams();
@@ -79,7 +80,7 @@ export function Properties() {
           </EmptyState>
         </div>
       ) : (
-        <div className="card table-wrap">
+        <TableWrap label="Properties table" className="card">
           <table className="table">
             <caption className="sr-only">Properties</caption>
             <thead>
@@ -126,7 +127,7 @@ export function Properties() {
             “This month” is the full calendar month, including confirmed future stays. Profit = revenue − this property's charges − estimated tax. Tax is an
             estimate from your Settings rate, not tax advice.
           </p>
-        </div>
+        </TableWrap>
       )}
       <Modal title={editing ? 'Edit property' : 'Add property'} open={adding || !!editing} onClose={close}>
         <PropertyForm

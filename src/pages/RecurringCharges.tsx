@@ -7,6 +7,7 @@ import { formatDate } from '../lib/dates';
 import { newId } from '../lib/format';
 import { nextOccurrence } from '../lib/recurring';
 import { CHARGE_CATEGORIES, type Db, type Frequency, type RecurringCharge } from '../lib/types';
+import { TableWrap } from '../components/TableWrap';
 
 const FREQ: Record<Frequency, string> = { monthly: 'Monthly', quarterly: 'Quarterly', yearly: 'Yearly' };
 
@@ -48,7 +49,7 @@ export function RecurringCharges() {
           </EmptyState>
         </div>
       ) : (
-        <div className="card table-wrap">
+        <TableWrap label="Recurring charges table" className="card">
           <p className="panel-total">
             <span className="muted">Active, per month (equivalent)</span> <strong>{money(monthlyEquivalent)}</strong>
           </p>
@@ -109,7 +110,7 @@ export function RecurringCharges() {
             </tbody>
           </table>
           <p className="muted small table-note">Resuming a paused charge also fills in occurrences missed while it was paused.</p>
-        </div>
+        </TableWrap>
       )}
       <Modal title={editing ? 'Edit recurring charge' : 'Add recurring charge'} open={adding || !!editing} onClose={close}>
         <RecurringForm

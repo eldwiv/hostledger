@@ -6,6 +6,7 @@ import { useData, useReadyDb } from '../data/DataContext';
 import { iso, monthLabel, parts } from '../lib/dates';
 import { cashPosition, computeKpis, grossRevenue, operatingCharges, taxPayments, estimatedTax } from '../lib/metrics';
 import { buckets } from '../lib/period';
+import { TableWrap } from '../components/TableWrap';
 
 export function Taxes() {
   const db = useReadyDb();
@@ -96,7 +97,7 @@ export function Taxes() {
           {totals.revenue === 0 && totals.charges === 0 ? (
             <EmptyState title={`No activity in ${year}`}>Bookings and charges in this year will appear here.</EmptyState>
           ) : (
-            <div className="table-wrap">
+            <TableWrap label={`Estimated tax by month, ${year}, table`}>
               <table className="table table-compact">
                 <caption className="sr-only">Estimated tax by month, {year}</caption>
                 <thead>
@@ -121,7 +122,7 @@ export function Taxes() {
                 </tbody>
               </table>
               {taxBasis === 'profit' && <p className="muted small table-note">With profit basis, loss months are 0, so months may not add up to the yearly figure.</p>}
-            </div>
+            </TableWrap>
           )}
         </Panel>
         <Panel title="By property" info="Each property's estimate for the year uses its own revenue and assigned charges. Portfolio-wide charges are not split.">

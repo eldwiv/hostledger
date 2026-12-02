@@ -11,6 +11,7 @@ import { bookingNights } from '../lib/metrics';
 import type { SyncedEvent } from '../lib/types';
 import { BookingForm } from './Bookings';
 import { CHANNEL_LABEL } from '../lib/labels';
+import { TableWrap } from '../components/TableWrap';
 
 const CHANNELS = [
   { name: 'Airbnb API', note: 'No direct Airbnb connection. Use its calendar export (iCal) with nightly sync.' },
@@ -172,7 +173,7 @@ export function SyncedBookings() {
         {pending.length === 0 ? (
           <EmptyState title="Nothing awaiting review">Import a calendar file above to bring in new stays.</EmptyState>
         ) : (
-          <div className="table-wrap">
+          <TableWrap label="Imported events awaiting review table">
             <table className="table">
               <caption className="sr-only">Imported events awaiting review</caption>
               <thead>
@@ -208,7 +209,7 @@ export function SyncedBookings() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
         )}
       </Panel>
 
