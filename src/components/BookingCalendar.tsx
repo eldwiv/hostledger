@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { addDays, formatDate, startOfMonth } from '../lib/dates';
 import { isSpanStart, monthTitle, sameMonth, shiftMonth, summarise, unitMonth, type CalendarDay } from '../lib/calendar';
 import { CHANNEL_LABEL } from '../lib/labels';
+import { balanceDue, paidSoFar, paymentStatus, PAYMENT_STATUS_LABEL } from '../lib/bookingPayments';
 import { bookingNights } from '../lib/metrics';
 import type { Booking, Db, RecordSource } from '../lib/types';
 import { Badge, DemoBadge } from './States';
@@ -26,6 +27,7 @@ export function BookingCalendar({
   onAdd,
   onEdit,
   onDelete,
+  onRecordBalance,
 }: {
   db: Db;
   today: string;
@@ -35,6 +37,7 @@ export function BookingCalendar({
   onAdd: (prefill: Partial<Booking>) => void;
   onEdit: (b: Booking) => void;
   onDelete: (b: Booking) => void;
+  onRecordBalance: (b: Booking) => void;
 }) {
   const [month, setMonth] = useState(() => startOfMonth(today));
   const [selected, setSelected] = useState(today);
@@ -93,7 +96,10 @@ export function BookingCalendar({
     if (d.date === today) parts.push('today');
     if (d.conflict) parts.push('conflict: overlapping stays');
     if (d.bookings.length) {
-      for (const b of d.bookings) parts.push(`booked, ${b.guestName || 'guest'}, ${money(b.amount)} for the stay, ${CHANNEL_LABEL[b.channel]}`);
+      for (const b of d.bookings) {
+        const bal = balanceDue(b);
+        parts.push(`booked, ${b.guestName || 'guest'}, ${money(b.amount)} total, ${bal > 0 ? `balance due ${money(bal)}` : 'paid in full'}, ${CHANNEL_LABEL[b.channel]}`);
+      }
     } else if (d.pending.length) parts.push('imported stay awaiting review');
     else parts.push('available');
     for (const b of d.checkOuts) parts.push(`${b.guestName || 'guest'} checks out`);
@@ -163,6 +169,13 @@ export function BookingCalendar({
           Booked
         </li>
         <li>
+          <span className="cal-key booked" aria-hidden="true">
+            <span className="key-dot" />
+            <s>8</s>
+          </span>{' '}
+          Balance still due (“Due …”, or a dot on phones)
+        </li>
+        <li>
           <span className="cal-key pending" aria-hidden="true">8</span> Imported, awaiting review
         </li>
         <li>
@@ -230,8 +243,10 @@ export function BookingCalendar({
                         <span className="cal-label">
                           <span className="cal-guest">{label.guestName || 'Guest'}</span>
                           <span className="cal-amount">{money(label.amount)}</span>
+                          {balanceDue(label) > 0 && <span className="cal-due">Due {money(balanceDue(label))}</span>}
                         </span>
                       )}
+                      {d.bookings.some((b) => balanceDue(b) > 0) && <span className="cal-due-dot" aria-hidden="true" />}
                       {!booked && d.pending.length > 0 && d.pending[0].checkIn === d.date && <span className="cal-label cal-guest">Imported</span>}
                       {(booked || d.pending.length > 0) && <span className="cal-bar" aria-hidden="true" />}
                     </button>
@@ -276,12 +291,21 @@ export function BookingCalendar({
                   <span className="strong num">{money(b.amount)}</span>
                 </div>
                 <p className="small muted">
-                  {formatDate(b.checkIn)} to {formatDate(b.checkOut)} · {bookingNights(b)} night{bookingNights(b) === 1 ? '' : 's'} · amount for the stay
+                  {formatDate(b.checkIn)} to {formatDate(b.checkOut)} · {bookingNights(b)} night{bookingNights(b) === 1 ? '' : 's'} · total for the stay
+                </p>
+                <p className="small">
+                  Paid so far {money(paidSoFar(b))} · Balance due <strong>{money(balanceDue(b))}</strong> ·{' '}
+                  <Badge tone={paymentStatus(b) === 'paid' ? 'good' : paymentStatus(b) === 'deposit' ? 'info' : 'warn'}>{PAYMENT_STATUS_LABEL[paymentStatus(b)]}</Badge>
                 </p>
                 <p className="small">
                   <Badge>{CHANNEL_LABEL[b.channel]}</Badge> <Badge tone={b.source === 'ical' ? 'info' : 'neutral'}>{SOURCE_SHORT[b.source]}</Badge>
                 </p>
                 <div className="row-gap">
+                  {balanceDue(b) > 0 && (
+                    <button type="button" className="btn btn-sm btn-primary" onClick={() => onRecordBalance(b)}>
+                      Record balance payment<span className="sr-only"> for {b.guestName || 'guest'}</span>
+                    </button>
+                  )}
                   <button type="button" className="btn btn-sm" onClick={() => onEdit(b)}>
                     Edit<span className="sr-only"> booking for {b.guestName || 'guest'}</span>
                   </button>

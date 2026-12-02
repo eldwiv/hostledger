@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { addDays, localToday } from '../lib/dates';
 import { formatMoney } from '../lib/format';
 import { missingRecurringCharges } from '../lib/recurring';
+import { migratePayments, syncBookingInvoices } from '../lib/bookingPayments';
 import { decryptFeed, FEED_PATH, mergeFeed, WrongPassphraseError, type EncryptedFeed, type FeedPayload } from '../lib/syncFeed';
 import type { Db, ISODate, Settings, SyncStatus } from '../lib/types';
 import { buildDemoData } from './demo';
@@ -96,7 +97,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
     loadDb()
       .then((d) => {
         if (id !== attempt.current) return;
-        setDb(withRecurring(d, today));
+        // Bookings saved before payments existed get one payment for their full total; saved once.
+        const migrated = migratePayments(d, today);
+        const next = syncBookingInvoices(withRecurring(migrated.db, today), new Date().toISOString());
+        if (migrated.changed) {
+          try {
+            saveDb(next);
+          } catch {
+            /* shown on the next save attempt */
+          }
+        }
+        setDb(next);
         setStatus('ready');
       })
       .catch((e: unknown) => {
@@ -122,7 +133,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
     (fn: (db: Db) => Db) => {
       setDb((cur) => {
         if (!cur) return cur;
-        const next = withRecurring(fn(cur), today);
+        // Invoices created from a booking follow its payments.
+        const next = syncBookingInvoices(withRecurring(fn(cur), today), new Date().toISOString());
         try {
           saveDb(next);
           setSaveError(null);
@@ -149,7 +161,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       recurring: [...strip(db.recurring), ...demo.recurring],
       cleaners: [...strip(db.cleaners), ...demo.cleaners],
     };
-    next = withRecurring(next, today);
+    next = migratePayments(withRecurring(next, today), today).db;
     const paidBefore = addDays(today, -20);
     next = { ...next, charges: next.charges.map((c) => (c.source === 'demo' && c.recurringId && c.dueDate < paidBefore ? { ...c, paid: true } : c)) };
     commit(next);

@@ -4,6 +4,7 @@
  * so the UI can render "-" instead of NaN or Infinity.
  */
 import { addDays, addMonths, dayNum, maxDate, overlapDays, startOfMonth, startOfYear } from './dates';
+import { expectedBalances, receivedInRange, receivedToDate } from './bookingPayments';
 import { buckets, previousRange, type Interval, type Range } from './period';
 import {
   TAX_CATEGORY,
@@ -95,7 +96,13 @@ export interface Kpis {
   occupancy: number | null;
   adr: number | null;
   revpar: number | null;
-  /** True when the range has any bookings or charges at all. */
+  /** Payments received in the range (by payment date, net of refunds). */
+  received: number;
+  /** Estimated tax on what was received. */
+  estimatedTaxOnReceived: number;
+  /** Received − charges − estimated tax on received. */
+  profitFromReceived: number;
+  /** True when the range has any bookings, payments or charges at all. */
   hasActivity: boolean;
 }
 
@@ -119,8 +126,11 @@ export function computeKpis(db: Db, r: Range, scope: Scope = {}): Kpis {
   const tax = estimatedTax(revenue, chg, db.settings);
   const booked = bookedNights(bookings, properties, r);
   const available = availableNights(properties, r);
+  const received = receivedInRange(bookings, r);
+  const taxOnReceived = estimatedTax(received, chg, db.settings);
   const hasActivity =
     bookings.some((b) => isConfirmed(b) && (nightsInRange(b, r) > 0 || inRange(b.checkIn, r))) ||
+    bookings.some((b) => (b.payments ?? []).some((p) => inRange(p.date, r))) ||
     charges.some((c) => inRange(c.date, r));
   return {
     grossRevenue: revenue,
@@ -132,6 +142,9 @@ export function computeKpis(db: Db, r: Range, scope: Scope = {}): Kpis {
     occupancy: safeDivide(booked, available),
     adr: safeDivide(revenue, booked),
     revpar: safeDivide(revenue, available),
+    received,
+    estimatedTaxOnReceived: taxOnReceived,
+    profitFromReceived: received - chg - taxOnReceived,
     hasActivity,
   };
 }
@@ -160,14 +173,12 @@ export function recentCheckIns(bookings: Booking[], today: ISODate, days = 30): 
   return bookings.filter((b) => isConfirmed(b) && b.checkIn >= start && b.checkIn < today);
 }
 
-/** A stay counts as received once checkout has passed, or earlier if its payout is marked received. */
-export function isReceived(b: Booking, today: ISODate): boolean {
-  return b.payoutReceived || b.checkOut <= today;
-}
-
 export interface CashPosition {
+  /** Payments received up to today, net of refunds. */
+  received: number;
   cashOnHand: number;
-  receivable: number;
+  /** Balances still owed on confirmed bookings. */
+  expected: number;
   unpaidCharges: number;
   estimatedTaxDue: number;
   payables: number;
@@ -178,9 +189,9 @@ export interface CashPosition {
 
 /** As of `today`; independent of the selected period. */
 export function cashPosition(db: Db, today: ISODate): CashPosition {
-  const confirmed = db.bookings.filter(isConfirmed);
-  const received = confirmed.filter((b) => isReceived(b, today)).reduce((s, b) => s + b.amount, 0);
-  const receivable = confirmed.filter((b) => !isReceived(b, today)).reduce((s, b) => s + b.amount, 0);
+  // Money actually received (booking payments, net of refunds) and what's still owed.
+  const received = receivedToDate(db.bookings, today);
+  const expected = expectedBalances(db.bookings);
   const paid = db.charges.filter((c) => c.paid).reduce((s, c) => s + c.amount, 0);
   const unpaid = db.charges.filter((c) => !c.paid);
   const unpaidCharges = unpaid.reduce((s, c) => s + c.amount, 0);
@@ -195,14 +206,15 @@ export function cashPosition(db: Db, today: ISODate): CashPosition {
   const cashOnHand = received - paid;
   const payables = unpaidCharges + estimatedTaxDue;
   return {
+    received,
     cashOnHand,
-    receivable,
+    expected,
     unpaidCharges,
     estimatedTaxDue,
     payables,
     overdue,
     overdueCount: overdueList.length,
-    projectedNet: cashOnHand + receivable - payables,
+    projectedNet: cashOnHand + expected - payables,
   };
 }
 
@@ -271,10 +283,15 @@ export interface PropertyRow {
 }
 
 /** Properties ranked by the chosen metric (descending; null occupancy sorts last). */
-export function propertyComparison(db: Db, r: Range, metric: CompareMetric): PropertyRow[] {
+/**
+ * Properties ranked by the chosen metric. `profitFrom: 'received'` (the Dashboard) bases net profit on
+ * payments received; the default ('booked') keeps the stay-based figure other pages use.
+ */
+export function propertyComparison(db: Db, r: Range, metric: CompareMetric, opts: { profitFrom?: 'booked' | 'received' } = {}): PropertyRow[] {
   const rows = db.properties.map((p) => {
     const k = computeKpis(db, r, { propertyId: p.id });
-    return { id: p.id, name: p.name, revenue: k.grossRevenue, netProfit: k.netProfit, occupancy: k.occupancy };
+    const netProfit = opts.profitFrom === 'received' ? k.profitFromReceived : k.netProfit;
+    return { id: p.id, name: p.name, revenue: k.grossRevenue, netProfit, occupancy: k.occupancy };
   });
   const val = (row: PropertyRow) => (metric === 'occupancy' ? row.occupancy : row[metric]);
   return rows.sort((a, b) => {

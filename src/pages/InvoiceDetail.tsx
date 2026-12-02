@@ -9,7 +9,8 @@ import { EmptyState } from '../components/States';
 import { useData, useReadyDb } from '../data/DataContext';
 import { formatDate } from '../lib/dates';
 import { newId } from '../lib/format';
-import { renderInvoicePdf, renderReceiptPdf, balanceAfter } from '../lib/invoicePdf';
+import { renderInvoicePdf, renderReceiptPdf, balanceAfter, type InvoicePdfContext } from '../lib/invoicePdf';
+import { addBookingPayment, removeBookingPayment, round2 } from '../lib/bookingPayments';
 import {
   balanceDue,
   changeDueDate,
@@ -27,7 +28,7 @@ import {
   type Result,
 } from '../lib/invoices';
 import { PAYMENT_METHOD_LABEL } from '../lib/labels';
-import { formatMinor, minorToInput, parseMoney } from '../lib/money';
+import { formatMinor, minorDigits, minorToInput, parseMoney } from '../lib/money';
 import type { Db, DeliveryChannel, Invoice, InvoicePayment } from '../lib/types';
 
 type Dialog = null | 'issue' | 'send' | 'payment' | 'void' | 'failed' | 'due' | { remove: InvoicePayment };
@@ -67,6 +68,8 @@ export function InvoiceDetail() {
   };
   const at = () => new Date().toISOString();
   const balance = balanceDue(inv);
+  // Invoices created from a booking take their payments from it.
+  const linkedBooking = inv.fromBookingPayments && inv.bookingId ? db.bookings.find((b) => b.id === inv.bookingId) : undefined;
   const pdfCtx = {
     property: inv.propertyId ? db.properties.find((p) => p.id === inv.propertyId) : undefined,
     booking: inv.bookingId ? db.bookings.find((b) => b.id === inv.bookingId) : undefined,
@@ -189,14 +192,18 @@ export function InvoiceDetail() {
                       <span className="muted small">{formatDate(p.date)}</span>
                     </div>
                     <p className="small">
-                      {p.receiptNumber} · {paymentMethodLabel(p.method)}
+                      {[p.label, p.receiptNumber, paymentMethodLabel(p.method)].filter(Boolean).join(' · ')}
                       {p.reference && <span className="mono"> · {p.reference}</span>}
                     </p>
                     <p className="muted small">Balance after: {formatMinor(balanceAfter(inv, p.id), inv.currency)}</p>
                     <div className="row-gap">
-                      <button type="button" className="btn btn-xs" onClick={() => downloadBytes(renderReceiptPdf(inv, p), `${p.receiptNumber}.pdf`)}>
-                        Download receipt<span className="sr-only"> {p.receiptNumber}</span>
-                      </button>
+                      {p.receiptNumber ? (
+                        <button type="button" className="btn btn-xs" onClick={() => downloadBytes(renderReceiptPdf(inv, p), `${p.receiptNumber}.pdf`)}>
+                          Download receipt<span className="sr-only"> {p.receiptNumber}</span>
+                        </button>
+                      ) : (
+                        <span className="muted small">Receipt number given when the invoice is issued.</span>
+                      )}
                       {inv.status === 'issued' && (
                         <button type="button" className="btn btn-xs btn-danger" onClick={() => setDialog({ remove: p })}>
                           Remove<span className="sr-only"> payment {p.receiptNumber}</span>
@@ -227,14 +234,29 @@ export function InvoiceDetail() {
         <IssueDialog inv={inv} db={db} today={today} onCancel={() => setDialog(null)} onIssue={() => apply((d) => issueInvoice(d, inv.id, today, at()), 'Invoice issued. It is now numbered and locked.')} />
       </Modal>
       <Modal title={`Send ${inv.number ?? ''}`} open={dialog === 'send'} onClose={() => setDialog(null)}>
-        <SendDialog inv={inv} onCancel={() => setDialog(null)} onSent={(ch, note) => apply((d) => markSent(d, inv.id, ch, at(), note), 'Marked as sent.')} />
+        <SendDialog inv={inv} pdfCtx={pdfCtx} onCancel={() => setDialog(null)} onSent={(ch, note) => apply((d) => markSent(d, inv.id, ch, at(), note), 'Marked as sent.')} />
       </Modal>
       <Modal title="Record payment" open={dialog === 'payment'} onClose={() => setDialog(null)}>
         <PaymentDialog
           inv={inv}
           today={today}
           onCancel={() => setDialog(null)}
-          onSave={(p) => apply((d) => recordPayment(d, inv.id, p, today, at(), newId('pay')), 'Payment recorded. Its receipt is ready to download.')}
+          onSave={(p) =>
+            linkedBooking
+              ? // Invoices made from a booking: the payment is recorded on the booking, and the invoice follows it.
+                apply(
+                  (d) =>
+                    addBookingPayment(
+                      d,
+                      linkedBooking.id,
+                      { type: 'balance', amount: round2(p.amount / 10 ** minorDigits(inv.currency)), date: p.date, method: p.method === 'other' ? null : p.method, reference: p.reference },
+                      today,
+                      newId('pay'),
+                    ),
+                  'Payment recorded on the booking. Its receipt is ready to download.',
+                )
+              : apply((d) => recordPayment(d, inv.id, p, today, at(), newId('pay')), 'Payment recorded. Its receipt is ready to download.')
+          }
         />
       </Modal>
       <Modal title="Void invoice" open={dialog === 'void'} onClose={() => setDialog(null)}>
@@ -271,7 +293,34 @@ export function InvoiceDetail() {
             submit="Remove payment"
             danger
             onCancel={() => setDialog(null)}
-            onSubmit={(r) => apply((d) => removePayment(d, inv.id, dialog.remove.id, r, at()), 'Payment removed.')}
+            onSubmit={(r) =>
+              linkedBooking && linkedBooking.payments?.some((x) => x.id === dialog.remove.id)
+                ? apply((d) => {
+                    if (!r.trim()) return { ok: false, error: 'Give a reason for removing the payment.' };
+                    const res = removeBookingPayment(d, linkedBooking.id, dialog.remove.id);
+                    if (!res.ok) return res;
+                    const pay = dialog.remove;
+                    return {
+                      ok: true,
+                      db: {
+                        ...res.db,
+                        invoices: res.db.invoices.map((x) =>
+                          x.id === inv.id
+                            ? {
+                                ...x,
+                                payments: x.payments.filter((y) => y.id !== pay.id),
+                                history: [
+                                  ...x.history,
+                                  { at: at(), type: 'payment_removed' as const, detail: `${pay.receiptNumber || pay.label} (${formatMinor(pay.amount, inv.currency)}) removed from the booking: ${r.trim()}` },
+                                ],
+                              }
+                            : x,
+                        ),
+                      },
+                    };
+                  }, 'Payment removed from the booking.')
+                : apply((d) => removePayment(d, inv.id, dialog.remove.id, r, at()), 'Payment removed.')
+            }
           />
         )}
       </Modal>
@@ -334,13 +383,23 @@ function IssueDialog({ inv, db, today, onIssue, onCancel }: { inv: Invoice; db: 
 }
 
 /** No server: we open the channel the user picks and record what they report. Delivery isn't confirmed automatically. */
-function SendDialog({ inv, onSent, onCancel }: { inv: Invoice; onSent: (c: DeliveryChannel, note: string) => string | null; onCancel: () => void }) {
+function SendDialog({
+  inv,
+  pdfCtx,
+  onSent,
+  onCancel,
+}: {
+  inv: Invoice;
+  pdfCtx: InvoicePdfContext;
+  onSent: (c: DeliveryChannel, note: string) => string | null;
+  onCancel: () => void;
+}) {
   const [opened, setOpened] = useState<DeliveryChannel | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const msg = shareMessage(inv);
   const wa = whatsappNumber(inv.customer.phone);
   const share = canSharePdf();
-  const pdf = () => renderInvoicePdf(inv);
+  const pdf = () => renderInvoicePdf(inv, pdfCtx);
   const mailto = `mailto:${encodeURIComponent(inv.customer.email.trim())}?subject=${encodeURIComponent(msg.subject)}&body=${encodeURIComponent(msg.body)}`;
   const waUrl = wa ? `https://wa.me/${wa}?text=${encodeURIComponent(`${msg.body}`)}` : '';
 
@@ -439,7 +498,7 @@ function PaymentDialog({ inv, today, onSave, onCancel }: { inv: Invoice; today: 
           <input id="pay-date" type="date" max={today} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
         </Field>
         <Field label="Method" htmlFor="pay-method">
-          <select id="pay-method" className="select" value={f.method} onChange={(e) => setF({ ...f, method: e.target.value as InvoicePayment['method'] })}>
+          <select id="pay-method" className="select" value={f.method ?? 'other'} onChange={(e) => setF({ ...f, method: e.target.value as InvoicePayment['method'] })}>
             {Object.entries(PAYMENT_METHOD_LABEL).map(([v, l]) => (
               <option key={v} value={v}>
                 {l}

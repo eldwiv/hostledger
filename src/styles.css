@@ -2168,6 +2168,103 @@ h2.kpi-label {
   }
 }
 
+/* Dashboard KPI row (7 cards since Received was added) */
+.kpi-grid-dash {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 1100px) {
+  .kpi-grid-dash {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 380px) {
+  .kpi-grid-dash {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Booking payments ---------- */
+.pay-section {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px 4px;
+  margin: 4px 0 14px;
+}
+.pay-section legend {
+  padding: 0 6px;
+  font-weight: 650;
+}
+.pay-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.pay-summary dt {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.pay-summary dd {
+  margin: 2px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.pay-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.pay-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.pay-status .block {
+  margin-top: 2px;
+}
+.cal-due {
+  color: var(--text);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cal-due-dot {
+  display: none;
+}
+@media (max-width: 640px) {
+  .pay-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cal-due-dot {
+    display: block;
+    position: absolute;
+    left: 4px;
+    top: 4px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--text);
+  }
+}
+.cal-key .key-dot {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text);
+}
+
 @media print {
   :root,
   :root[data-theme='dark'] {

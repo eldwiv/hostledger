@@ -307,6 +307,7 @@ export function invoiceSummary(invoices: Invoice[], today: ISODate): InvoiceSumm
 }
 
 export function paymentMethodLabel(m: InvoicePayment['method']): string {
+  if (!m) return '';
   return m === 'other' ? 'Other' : PAYMENT_METHOD_LABEL[m];
 }
 

@@ -51,6 +51,24 @@ loaded through an async API (`src/data/storage.ts`) so loading and error states 
 - **Insights month comparisons** (busiest, quietest, highest rate) leave out the current, unfinished month (`completedMonths`).
 - **Landing page pricing** text: free one-week trial, then KES 500 per month. Text only: no trial or billing is enforced.
 
+## Booking payments
+
+Each booking keeps a list of **payments** (amount, date, method, reference, type: Deposit, Balance, Platform payout, Refund).
+**Paid so far**, **Balance due** and the **payment status** (Unpaid / Deposit paid / Paid in full) are always calculated from that list
+(`src/lib/bookingPayments.ts`, tested) and never stored. A cancelled booking owes nothing more.
+
+- Add/Edit booking: "Total for the stay"; direct bookings get a **Deposit received** section (pre-filled from Settings → Bookings →
+  Default deposit %, empty by default) with the balance shown live. Airbnb and Booking.com bookings skip the deposit and record one
+  **Platform payout** for the full total. Bookings that already have payments list them (a payment entered by mistake can be removed).
+- **Record balance payment** (bookings list and calendar) pre-fills what's still owed; record less for a part payment.
+- Cancelling a booking that has payments asks whether to **keep** what was paid as income or **refund** it (records a Refund payment).
+- Invoices created from a booking (from this version on) follow its payments: stay total, deposits and balances with date and
+  reference, balance due at check-in, and Paid in full once the balance is recorded. Recording or removing a payment on such an
+  invoice changes the booking. Other invoices, including ones made from bookings before this version, keep their own payments.
+- Old data: on first load, each booking saved before payments existed gets one payment for its full total (Platform payout for
+  Airbnb/Booking.com, Balance otherwise), dated at check-in or today if check-in is ahead. Cancelled bookings get none. The old
+  `payoutReceived`, `paymentMethod` and `paymentRef` fields stay on the stored records.
+
 ## Booking calendar
 
 Bookings → **Calendar** (the List view stays the default; the choice is remembered in this browser) shows one unit at a time for a month.
@@ -99,11 +117,13 @@ when the denominator is 0 and render as "-".
 | ADR | Gross revenue ÷ booked nights |
 | RevPAR | Gross revenue ÷ available nights |
 | Upcoming check-ins | Confirmed arrivals in the next 30 days |
-| Cash on hand | Received stays (checkout passed, or payout marked received) − charges marked paid |
-| Receivable | Confirmed bookings not yet received |
+| Received (period, Dashboard) | Booking payments dated in the period, minus refunds |
+| Net profit (Dashboard) | Received − charges − estimated tax on what was received |
+| Cash on hand | Booking payments received to date, minus refunds and charges marked paid |
+| Expected | Balances still owed on confirmed bookings (total − payments) |
 | Payables | Unpaid charges + estimated tax due (year-to-date estimate − "Tax payment" charges this year) |
 | Overdue | Unpaid charges past their due date |
-| Projected net position | Cash + receivable − payables |
+| Projected net position | Cash on hand + expected − payables |
 
 ## Nightly iCal sync
 

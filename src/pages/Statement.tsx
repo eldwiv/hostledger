@@ -5,7 +5,8 @@ import { Badge, EmptyState } from '../components/States';
 import { useData, useReadyDb } from '../data/DataContext';
 import { addDays, addMonths, formatDate, iso, parts, startOfMonth } from '../lib/dates';
 import { formatNumber, formatPct } from '../lib/format';
-import { CHANNEL_LABEL, PAYMENT_METHOD_LABEL } from '../lib/labels';
+import { CHANNEL_LABEL } from '../lib/labels';
+import { balanceDue, paymentStatus, PAYMENT_STATUS_LABEL } from '../lib/bookingPayments';
 import { propertyStatement } from '../lib/statement';
 
 type Preset = { key: string; label: string; from: string; to: string };
@@ -175,7 +176,7 @@ export function Statement() {
                       <th scope="col">Guest</th>
                       <th scope="col">Stay</th>
                       <th scope="col">Channel</th>
-                      <th scope="col">Payment</th>
+                      <th scope="col">Payment status</th>
                       <th scope="col" className="num">Nights in period</th>
                       <th scope="col" className="num">Revenue</th>
                     </tr>
@@ -190,8 +191,8 @@ export function Statement() {
                         </td>
                         <td>{CHANNEL_LABEL[b.channel]}</td>
                         <td>
-                          {b.paymentMethod ? PAYMENT_METHOD_LABEL[b.paymentMethod] : '-'}
-                          {b.paymentRef && <span className="mono"> {b.paymentRef}</span>}
+                          {PAYMENT_STATUS_LABEL[paymentStatus(b)]}
+                          {balanceDue(b) > 0 && <span className="muted small"> · balance {money(balanceDue(b))}</span>}
                         </td>
                         <td className="num">{nights}</td>
                         <td className="num">{money(revenue)}</td>

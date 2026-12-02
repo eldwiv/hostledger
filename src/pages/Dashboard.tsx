@@ -43,7 +43,8 @@ export function Dashboard() {
   const cash = useMemo(() => cashPosition(db, today), [db, today]);
   const series = useMemo(() => timeSeries(db, range, interval), [db, range, interval]);
   const cats = useMemo(() => chargesByCategory(db.charges, range), [db.charges, range]);
-  const ranking = useMemo(() => propertyComparison(db, range, metric), [db, range, metric]);
+  // Profit on the Dashboard is based on payments received.
+  const ranking = useMemo(() => propertyComparison(db, range, metric, { profitFrom: 'received' }), [db, range, metric]);
   const upcoming = useMemo(() => upcomingCheckIns(db.bookings, today), [db.bookings, today]);
   const recent = useMemo(() => recentCheckIns(db.bookings, today), [db.bookings, today]);
 
@@ -111,19 +112,25 @@ export function Dashboard() {
         <h2 id="kpi-h" className="sr-only">
           Key metrics
         </h2>
-        <div className="kpi-grid">
+        <div className="kpi-grid kpi-grid-dash">
           <KpiCard
             label="Gross revenue"
-            info="Booking income earned in the period, before charges and tax. Stays that cross the period edge are split by night."
+            info="Totals for stays in the period (booked), before charges and tax. Stays that cross the period edge are split by night."
             value={money(k.grossRevenue)}
             comparison={compare(k.grossRevenue, p.grossRevenue, prevHas)}
           />
           <KpiCard
+            label="Received"
+            info="Payments received in the period (deposits, balances and platform payouts, by payment date), minus refunds."
+            value={money(k.received)}
+            comparison={compare(k.received, p.received, prevHas)}
+          />
+          <KpiCard
             label="Net profit"
-            info="Gross revenue minus all charges and estimated tax. Tax is an estimate from your rate in Settings, not tax advice."
-            value={money(k.netProfit)}
-            comparison={compare(k.netProfit, p.netProfit, prevHas)}
-            sub={`Charges ${money(k.charges)} · Est. tax ${money(k.estimatedTax)}`}
+            info="Received minus all charges and estimated tax on what was received. Tax is an estimate from your rate in Settings, not tax advice."
+            value={money(k.profitFromReceived)}
+            comparison={compare(k.profitFromReceived, p.profitFromReceived, prevHas)}
+            sub={`Charges ${money(k.charges)} · Est. tax ${money(k.estimatedTaxOnReceived)}`}
           />
           <KpiCard
             label="Occupancy"
@@ -167,9 +174,9 @@ export function Dashboard() {
           <CashItem
             label="Cash on hand"
             value={money(cash.cashOnHand)}
-            info="Estimate. A stay counts as received once its checkout has passed (or when you mark its payout received), minus charges marked paid."
+            info={`Payments received to date (${money(cash.received)}), minus refunds and charges marked paid.`}
           />
-          <CashItem label="Receivable" value={money(cash.receivable)} info="Payouts still expected from confirmed bookings." />
+          <CashItem label="Expected" value={money(cash.expected)} info="Balances still owed on confirmed bookings: their totals minus the payments received." />
           <CashItem
             label="Payables"
             value={money(cash.payables)}
@@ -181,7 +188,7 @@ export function Dashboard() {
             tone={cash.overdue > 0 ? 'bad' : undefined}
             info={`Unpaid charges past their due date (${cash.overdueCount}).`}
           />
-          <CashItem label="Projected net position" value={money(cash.projectedNet)} info="Cash on hand + receivable − payables." strong />
+          <CashItem label="Projected net position" value={money(cash.projectedNet)} info="Cash on hand + expected − payables." strong />
         </dl>
       </section>
 
@@ -282,7 +289,7 @@ export function Dashboard() {
 
         <Panel
           title="Property comparison"
-          info="Your properties ranked by the selected metric for the selected period. Net profit uses charges assigned to each property; portfolio-wide charges are left out."
+          info="Your properties ranked by the selected metric for the selected period. Net profit is payments received minus charges assigned to each property and estimated tax; portfolio-wide charges are left out."
           actions={
             <>
               <label className="sr-only" htmlFor="compare-select">
