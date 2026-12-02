@@ -48,3 +48,12 @@ export function matchesBookingSearch(b: Booking, query: string): boolean {
   const ref = (b.paymentRef ?? '').replace(/\s+/g, '').toLowerCase();
   return ref !== '' && ref.includes(q.replace(/\s+/g, ''));
 }
+
+/**
+ * First character of a guest's name, upper-cased, for avatar icons. Null when there is no name,
+ * so callers can show a neutral icon instead of inventing an initial.
+ */
+export function guestInitial(name: string | null | undefined): string | null {
+  const first = Array.from((name ?? '').trim())[0];
+  return first ? first.toLocaleUpperCase() : null;
+}

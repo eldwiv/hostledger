@@ -83,8 +83,8 @@ export function Bookings() {
           value={view}
           onChange={setView}
           options={[
-            { value: 'list', label: 'List' },
             { value: 'calendar', label: 'Calendar' },
+            { value: 'list', label: 'List' },
           ]}
         />
       </div>

@@ -21,6 +21,7 @@ import {
   type CompareMetric,
 } from '../lib/metrics';
 import { CHANNEL_LABEL } from '../lib/labels';
+import { guestInitial } from '../lib/bookings';
 import { PERIODS, periodLabel, resolvePeriod, type Interval, type PeriodKey } from '../lib/period';
 
 const PERIOD_KEYS = PERIODS.map((p) => p.key);
@@ -347,6 +348,7 @@ export function Dashboard() {
                     </p>
                   </div>
                   <div className="checkin-right">
+                    <GuestIcon name={b.guestName} />
                     <p>
                       <time dateTime={b.checkIn}>{formatDate(b.checkIn, { year: false })}</time>
                     </p>
@@ -371,5 +373,20 @@ function CashItem({ label, value, info, tone, strong }: { label: string; value: 
       </dt>
       <dd className={tone === 'bad' ? 'neg' : undefined}>{value}</dd>
     </div>
+  );
+}
+
+/** Guest initial in the app's avatar style; a neutral person icon when the booking has no guest name. */
+function GuestIcon({ name }: { name: string }) {
+  const initial = guestInitial(name);
+  return (
+    <span className={`avatar checkin-avatar${initial ? '' : ' avatar-unknown'}`} aria-hidden="true">
+      {initial ?? (
+        <svg viewBox="0 0 16 16" width="16" height="16">
+          <circle cx="8" cy="5.5" r="3" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M2.5 14c.6-2.8 2.8-4.3 5.5-4.3s4.9 1.5 5.5 4.3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      )}
+    </span>
   );
 }
