@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allConflicts, findConflicts, matchesBookingSearch } from './bookings';
+import { allConflicts, findConflicts, guestInitial, matchesBookingSearch } from './bookings';
 import type { Booking } from './types';
 
 let n = 0;
@@ -63,5 +63,18 @@ describe('matchesBookingSearch', () => {
     delete old.paymentMethod;
     expect(matchesBookingSearch(old, 'abc')).toBe(false);
     expect(matchesBookingSearch(old, 'old')).toBe(true);
+  });
+});
+
+describe('guestInitial', () => {
+  it('uses the first character of the name, upper-cased', () => {
+    expect(guestInitial('jane Guest')).toBe('J');
+    expect(guestInitial('  Ōtieno ')).toBe('Ō');
+    expect(guestInitial('élodie')).toBe('É');
+  });
+  it('returns null when there is no name, rather than inventing one', () => {
+    expect(guestInitial('')).toBeNull();
+    expect(guestInitial('   ')).toBeNull();
+    expect(guestInitial(undefined)).toBeNull();
   });
 });

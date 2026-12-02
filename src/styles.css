@@ -913,6 +913,17 @@ h2.kpi-label {
 }
 .checkin-right {
   text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.checkin-avatar {
+  margin-bottom: 4px;
+}
+.avatar-unknown {
+  background: var(--surface-2);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
 }
 .insights {
   margin: 0;
