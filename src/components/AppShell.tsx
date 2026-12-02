@@ -45,7 +45,7 @@ export function Wordmark() {
         <rect width="32" height="32" rx="7" fill="var(--accent)" />
         <path d="M8 17l8-7 8 7v8H8z" fill="var(--on-accent)" />
       </svg>
-      <span>Hostledger</span>
+      <span>HostLedger</span>
     </span>
   );
 }

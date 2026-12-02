@@ -442,7 +442,7 @@ function SendDialog({ inv, onSent, onCancel }: { inv: Invoice; onSent: (c: Deliv
   if (opened) {
     return (
       <div>
-        <p>Did the invoice go out? Hostledger can't see your email or WhatsApp, so it only records what you confirm.</p>
+        <p>Did the invoice go out? HostLedger can't see your email or WhatsApp, so it only records what you confirm.</p>
         {err && (
           <p className="form-error" role="alert">
             {err}

@@ -133,7 +133,7 @@ export class PdfDoc {
     }
     objs[catalog - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
     objs[pagesId - 1] = `<< /Type /Pages /Kids [${pageIds.map((i) => `${i} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
-    const info = add(`<< /Title (${esc(this.meta.title)}) /Producer (Hostledger) >>`);
+    const info = add(`<< /Title (${esc(this.meta.title)}) /Producer (HostLedger) >>`);
     let out = '%PDF-1.4\n%âãÏÓ\n';
     const offsets: number[] = [];
     objs.forEach((body, i) => {

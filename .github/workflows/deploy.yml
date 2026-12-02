@@ -33,8 +33,8 @@ jobs:
       - run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
-      # SPA fallback: Pages serves 404.html for deep links like /app/bookings.
-      - run: cp dist/index.html dist/404.html && touch dist/.nojekyll
+      # App fallback: Pages serves 404.html (the app) for deep links like /app/bookings.
+      - run: cp dist/app.html dist/404.html && touch dist/.nojekyll
       # Fetches iCal URLs and writes an encrypted dist/sync/feed.json. Skips (without failing) if secrets are unset.
       - name: Sync calendars
         run: npx tsx scripts/sync-ical.ts dist

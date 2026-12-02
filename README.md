@@ -1,9 +1,22 @@
-# Hostledger (working name)
+# HostLedger (working name)
 
 Profit tracking for short-term rental owners: properties, bookings, one-off and recurring charges, cleaners,
 estimated monthly profit and estimated tax per property, plus a portfolio dashboard.
 
-"Hostledger" is a neutral placeholder name. Rename it in `index.html`, `src/components/AppShell.tsx` (`Wordmark`) and `src/App.tsx` (`TITLES`).
+"HostLedger" is a neutral placeholder name. Rename it in `index.html`, `src/components/AppShell.tsx` (`Wordmark`) and `src/App.tsx` (`TITLES`).
+
+## Pages
+
+| URL (on GitHub Pages) | File | What it is |
+|---|---|---|
+| `/hostledger/` | `index.html` | Marketing front page (static HTML) |
+| `/hostledger/try/` | `try/index.html` | Sign-up landing page for ads and shared links (static HTML) |
+| `/hostledger/app` | `app.html` | The web app (React). Deep links like `/app/bookings` are served by `404.html`, a copy of `app.html`. |
+
+The two marketing pages share `src/marketing/site.css` and a small script, `src/marketing/site.js` (sticky header, mobile menu, footer year,
+fade-ins). They work without JavaScript and respect reduced motion. Every sign-up button links to `https://eldwiv.github.io/hostledger/app`.
+Marketing copy rules: price written as "500 per month" with no currency, trial as "free one-week trial", only the five listed features,
+no testimonials or statistics. The dashboard and invoice visuals on these pages are illustrations with example figures, not screenshots.
 
 ## Stack
 

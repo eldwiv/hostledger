@@ -3,19 +3,291 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Track profit on your short-term rentals: bookings, recurring and one-off expenses, estimated monthly profit and estimated tax per property." />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f766e'/%3E%3Cpath d='M8 17l8-7 8 7v8H8z' fill='white'/%3E%3C/svg%3E" />
-    <title>Hostledger</title>
-    <script>
-      try {
-        var s = JSON.parse(localStorage.getItem('hostledger:v1') || '{}');
-        var t = s.settings && s.settings.theme;
-        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
-      } catch (e) {}
-    </script>
+    <meta name="theme-color" content="#0F6E66" />
+    <meta name="description" content="Manage rental units and cleaners, track income and expenses per property, and create, download and send invoices. Free for one week, then 500 per month." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="HostLedger" />
+    <meta property="og:description" content="Manage rental units and cleaners, track income and expenses per property, and create, download and send invoices. Free for one week, then 500 per month." />
+    <meta name="twitter:card" content="summary" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230F6E66'/%3E%3Cpath d='M8 17l8-7 8 7v8H8z' fill='white'/%3E%3C/svg%3E" />
+    <title>HostLedger · Rental unit, income and invoice management for hosts</title>
+    <meta property="og:title" content="HostLedger · Rental unit, income and invoice management for hosts" />
+    <meta property="og:url" content="https://eldwiv.github.io/hostledger/" />
+    <link rel="canonical" href="https://eldwiv.github.io/hostledger/" />
+    <link rel="stylesheet" href="/src/marketing/site.css" />
+    <script type="module" src="/src/marketing/site.js"></script>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+      <defs>
+        <symbol id="logo" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#0F6E66" /><path d="M8 17l8-7 8 7v8H8z" fill="#fff" /></symbol>
+        <symbol id="i-units" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V21h14V9.5" /><path d="M10 21v-6h4v6" /></symbol>
+        <symbol id="i-money" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 19V5" /><path d="m3 9 4-4 4 4" /><path d="M17 5v14" /><path d="m13 15 4 4 4-4" /></symbol>
+        <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16" /><rect x="5" y="12" width="3" height="5" rx="1" /><rect x="10.5" y="8" width="3" height="9" rx="1" /><rect x="16" y="4" width="3" height="13" rx="1" /></symbol>
+        <symbol id="i-invoice" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l5 5v13H6z" /><path d="M14 3v5h5" /><path d="M9.5 13h6M9.5 17h6" /></symbol>
+        <symbol id="i-cleaners" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><circle cx="17" cy="9" r="2.5" /><path d="M16 14.2c2.8.3 5 2.7 5 5.8" /></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></symbol>
+        <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></symbol>
+      </defs>
+    </svg>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="./" aria-label="HostLedger home"><svg aria-hidden="true"><use href="#logo" /></svg><span>HostLedger</span></a>
+        <nav id="site-nav" class="site-nav" aria-label="Main">
+          <ul>
+            <li><a href="#features">Features</a></li>
+            <li><a href="#how-it-works">How it works</a></li>
+            <li><a href="#pricing">Pricing</a></li>
+            <li><a href="#faq">FAQ</a></li>
+          </ul>
+        </nav>
+        <a class="btn btn-primary btn-sm header-cta" href="https://eldwiv.github.io/hostledger/app"><span class="long">Start free trial</span><span class="short">Get started</span></a>
+        <button type="button" class="menu-btn" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu"><svg width="22" height="22" aria-hidden="true"><use href="#i-menu" /></svg></button>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <section class="hero" aria-labelledby="hero-h">
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow">For rental hosts</p>
+            <h1 id="hero-h">Know how every rental unit is <span class="underline-accent">really</span> performing.</h1>
+            <p class="lead">Track income and expenses for each property, manage your units and cleaners, and send invoices to clients, all in one place.</p>
+            <div class="btn-row">
+              <a class="btn btn-primary btn-lg" href="https://eldwiv.github.io/hostledger/app">Start your free week</a>
+              <a class="btn btn-secondary btn-lg" href="#features">See features</a>
+            </div>
+            <p class="hero-note">Free for one week, then 500 per month.</p>
+          </div>
+          <div class="hero-visual">
+            <figure class="mock" role="img" aria-label="Illustration: income, expenses and a performance bar for three example units, with an invoice marked sent.">
+              <div aria-hidden="true">
+                <div class="mock-head">
+                  <span class="mock-title">Your units this month</span>
+                  <span class="mock-tag">Example figures</span>
+                </div>
+                <ul class="unit-list">
+                  <li class="unit-row">
+                    <span class="name">Unit A</span>
+                    <span class="fig"><small>Income</small>84,000</span>
+                    <span class="fig"><small>Expenses</small>21,500</span>
+                    <span class="perf"><span style="width: 74%"></span></span>
+                    <span class="perf-label">Kept 74% of income</span>
+                  </li>
+                  <li class="unit-row">
+                    <span class="name">Unit B</span>
+                    <span class="fig"><small>Income</small>62,500</span>
+                    <span class="fig"><small>Expenses</small>18,750</span>
+                    <span class="perf"><span style="width: 70%"></span></span>
+                    <span class="perf-label">Kept 70% of income</span>
+                  </li>
+                  <li class="unit-row">
+                    <span class="name">Unit C</span>
+                    <span class="fig"><small>Income</small>41,000</span>
+                    <span class="fig"><small>Expenses</small>19,680</span>
+                    <span class="perf"><span style="width: 52%"></span></span>
+                    <span class="perf-label">Kept 52% of income</span>
+                  </li>
+                </ul>
+              </div>
+            </figure>
+            <div class="mock mock-invoice" aria-hidden="true">
+              <div class="row"><strong>Invoice INV-0012</strong></div>
+              <div class="row muted"><span>Client A</span></div>
+              <div class="total">18,000</div>
+              <span class="pill">Sent</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section-alt" aria-labelledby="why-h">
+        <div class="container">
+          <h2 id="why-h" class="sr-only">Why hosts use HostLedger</h2>
+          <ul class="values" role="list">
+            <li class="value reveal">
+              <span class="icon" aria-hidden="true"><svg><use href="#i-chart" /></svg></span>
+              <div><h3>See each property's numbers</h3><p>Income and expenses side by side, per unit.</p></div>
+            </li>
+            <li class="value reveal">
+              <span class="icon" aria-hidden="true"><svg><use href="#i-invoice" /></svg></span>
+              <div><h3>Get paid with less admin</h3><p>Create, download and send invoices to clients.</p></div>
+            </li>
+            <li class="value reveal">
+              <span class="icon" aria-hidden="true"><svg><use href="#i-units" /></svg></span>
+              <div><h3>Keep operations organised</h3><p>Your units and cleaners in one place.</p></div>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="features" class="section" aria-labelledby="features-h">
+        <div class="container">
+          <div class="section-head center">
+            <p class="eyebrow">Features</p>
+            <h2 id="features-h">Everything you need to run your rentals</h2>
+          </div>
+          <ul class="feature-grid" role="list">
+            <li class="card feature-card reveal">
+              <span class="icon" aria-hidden="true"><svg><use href="#i-units" /></svg></span>
+              <h3>Manage rental units</h3>
+              <p>Keep all your units in one place, so every property has its own record.</p>
+            </li>
+            <li class="card feature-card reveal">
+              <span class="icon" aria-hidden="true"><svg><use href="#i-money" /></svg></span>
+              <h3>Track income and expenses</h3>
+              <p>Record the money coming in and going out for each unit.</p>
+            </li>
+            <li class="card feature-card reveal">
+              <span class="icon" aria-hidden="true"><svg><use href="#i-chart" /></svg></span>
+              <h3>Property performance</h3>
+              <p>See how each property is doing, based on its income and expenses.</p>
+            </li>
+            <li class="card feature-card reveal">
+              <span class="icon" aria-hidden="true"><svg><use href="#i-invoice" /></svg></span>
+              <h3>Invoices</h3>
+              <p>Create invoices, download them, and send them to your clients.</p>
+            </li>
+            <li class="card feature-card reveal">
+              <span class="icon" aria-hidden="true"><svg><use href="#i-cleaners" /></svg></span>
+              <h3>Manage cleaners</h3>
+              <p>Keep track of the cleaners who work on your units.</p>
+            </li>
+          </ul>
+
+          <div class="highlights">
+            <div class="highlight reveal">
+              <div class="highlight-copy">
+                <p class="eyebrow">Income, expenses and performance</p>
+                <h3 class="h-lg">Track income and expenses, see property performance</h3>
+                <p class="muted measure">Record what each unit earns and what it costs. HostLedger puts the two side by side, so you can see which properties are doing well and which need attention.</p>
+                <ul class="ticks" role="list">
+                  <li><svg aria-hidden="true"><use href="#i-check" /></svg><span>Income and expenses recorded per unit</span></li>
+                  <li><svg aria-hidden="true"><use href="#i-check" /></svg><span>Each property's performance at a glance</span></li>
+                </ul>
+              </div>
+              <figure class="mock" role="img" aria-label="Illustration: a table of income, expenses and net for three example units.">
+                <table class="mini-table" aria-hidden="true">
+                  <thead><tr><th>Unit</th><th>Income</th><th>Expenses</th><th>Net</th></tr></thead>
+                  <tbody>
+                    <tr><td>Unit A</td><td>84,000</td><td>21,500</td><td class="net">62,500</td></tr>
+                    <tr><td>Unit B</td><td>62,500</td><td>18,750</td><td class="net">43,750</td></tr>
+                    <tr><td>Unit C</td><td>41,000</td><td>19,680</td><td class="net">21,320</td></tr>
+                  </tbody>
+                </table>
+              </figure>
+            </div>
+            <div class="highlight reverse reveal">
+              <div class="highlight-copy">
+                <p class="eyebrow">Invoices</p>
+                <h3 class="h-lg">Invoices: create, download, send</h3>
+                <p class="muted measure">Create an invoice for a client, download it, and send it. Everything you invoice stays with the rest of your rental records.</p>
+                <ul class="ticks" role="list">
+                  <li><svg aria-hidden="true"><use href="#i-check" /></svg><span>Create invoices for your clients</span></li>
+                  <li><svg aria-hidden="true"><use href="#i-check" /></svg><span>Download them, or send them straight to clients</span></li>
+                </ul>
+              </div>
+              <figure class="mock mock-doc" role="img" aria-label="Illustration: an example invoice with download and send buttons.">
+                <div aria-hidden="true" class="mock-doc">
+                  <div class="doc-top">
+                    <div><div class="doc-title">Invoice</div><div class="muted">INV-0012 · Client A</div></div>
+                    <span class="pill">Sent</span>
+                  </div>
+                  <div class="mock-lines">
+                    <div><span>Stay, Unit A, 3 nights</span><span>15,000</span></div>
+                    <div><span>Cleaning</span><span>3,000</span></div>
+                    <div><strong>Total</strong><strong>18,000</strong></div>
+                  </div>
+                  <div class="mock-actions"><span class="mock-btn">Download</span><span class="mock-btn primary">Send</span></div>
+                </div>
+              </figure>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="how-it-works" class="section section-alt" aria-labelledby="how-h">
+        <div class="container">
+          <div class="section-head center">
+            <p class="eyebrow">How it works</p>
+            <h2 id="how-h">Up and running in three steps</h2>
+          </div>
+          <ol class="steps">
+            <li class="card step reveal"><span class="step-num" aria-hidden="true">1</span><h3>Add your units</h3><p>Set up each rental property.</p></li>
+            <li class="card step reveal"><span class="step-num" aria-hidden="true">2</span><h3>Record income and expenses</h3><p>Keep each unit's money in view.</p></li>
+            <li class="card step reveal"><span class="step-num" aria-hidden="true">3</span><h3>Invoice and stay on top</h3><p>Send invoices to clients and manage your cleaners.</p></li>
+          </ol>
+        </div>
+      </section>
+
+      <section id="pricing" class="section" aria-labelledby="pricing-h">
+        <div class="container">
+          <div class="section-head center">
+            <p class="eyebrow">Pricing</p>
+            <h2 id="pricing-h">Simple, flat pricing</h2>
+          </div>
+          <div class="card price-card reveal">
+            <span class="badge">Free for one week</span>
+            <p class="price"><span class="price-figure">500</span><span class="price-period">per month</span></p>
+            <p class="muted">Start with a free one-week trial. After that, one flat fee of 500 per month.</p>
+            <h3 class="sr-only">Included</h3>
+            <ul class="ticks" role="list">
+              <li><svg aria-hidden="true"><use href="#i-check" /></svg><span>Manage rental units</span></li>
+              <li><svg aria-hidden="true"><use href="#i-check" /></svg><span>Track income and expenses</span></li>
+              <li><svg aria-hidden="true"><use href="#i-check" /></svg><span>Property performance</span></li>
+              <li><svg aria-hidden="true"><use href="#i-check" /></svg><span>Invoices: create, download and send</span></li>
+              <li><svg aria-hidden="true"><use href="#i-check" /></svg><span>Manage cleaners</span></li>
+            </ul>
+            <a class="btn btn-primary btn-lg" href="https://eldwiv.github.io/hostledger/app">Start your free week</a>
+          </div>
+        </div>
+      </section>
+
+      <section id="faq" class="section section-alt" aria-labelledby="faq-h">
+        <div class="container">
+          <div class="section-head center">
+            <p class="eyebrow">FAQ</p>
+            <h2 id="faq-h">Questions, answered</h2>
+          </div>
+          <div class="faq">
+            <details><summary>How much does HostLedger cost?</summary><p class="answer">You get a free one-week trial, then a flat fee of 500 per month.</p></details>
+            <details><summary>What can I do with HostLedger?</summary><p class="answer">Manage your rental units and cleaners, track income and expenses for each unit, see how each property is performing, and create, download and send invoices to clients.</p></details>
+            <details><summary>Can I send invoices to my clients?</summary><p class="answer">Yes. You can create invoices, download them, and send them to clients.</p></details>
+            <details><summary>Can I manage my cleaners?</summary><p class="answer">Yes. You can manage your cleaners alongside your units.</p></details>
+            <details><summary>How do I get started?</summary><p class="answer">Click Start your free week to open HostLedger and begin your trial.</p></details>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" aria-labelledby="band-h">
+        <div class="container">
+          <h2 id="band-h">Start your free week today.</h2>
+          <p>Then 500 per month. One flat fee.</p>
+          <a class="btn btn-light btn-lg" href="https://eldwiv.github.io/hostledger/app">Start your free week</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-grid">
+        <div>
+          <a class="brand" href="./"><svg aria-hidden="true"><use href="#logo" /></svg><span>HostLedger</span></a>
+          <p class="muted">Rental unit management, income and expense tracking, and invoicing for hosts.</p>
+        </div>
+        <nav aria-label="Footer">
+          <ul class="footer-links">
+            <li><a href="#features">Features</a></li>
+            <li><a href="#how-it-works">How it works</a></li>
+            <li><a href="#pricing">Pricing</a></li>
+            <li><a href="#faq">FAQ</a></li>
+            <li><a href="https://eldwiv.github.io/hostledger/app">Open the app</a></li>
+          </ul>
+        </nav>
+        <p class="footer-bottom">© <span data-year>2026</span> HostLedger</p>
+        <!-- Owner to add later, if wanted: privacy policy, terms and contact links. -->
+      </div>
+    </footer>
   </body>
 </html>
