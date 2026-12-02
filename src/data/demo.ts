@@ -1,15 +1,19 @@
 import { addDays, addMonths, startOfMonth } from '../lib/dates';
-import { isPlatformChannel } from '../lib/bookingPayments';
+import { isPlatformChannel, payoutDateFor } from '../lib/bookingPayments';
 import type { Booking, BookingPayment, Channel, Charge, Cleaner, Db, ISODate, Property, RecurringCharge } from '../lib/types';
 
 /**
- * Sample payments: platform bookings get one payout for the total; direct stays get a 30% deposit two
+ * Sample payments: platform bookings get one payout for the total the day after check-in (expected until then); direct stays get a 30% deposit two
  * weeks before check-in and the balance at check-in (once that date has passed); cancelled direct stays
  * keep their deposit. All labelled demo via the booking.
  */
 function demoPayments(bookingId: string, channel: Channel, checkIn: ISODate, amount: number, today: ISODate, cancelled: boolean): BookingPayment[] {
   const at = (d: ISODate) => (d <= today ? d : today);
-  if (isPlatformChannel(channel)) return cancelled ? [] : [{ id: `${bookingId}_p1`, type: 'platform', amount, date: at(checkIn), method: 'platform', reference: '' }];
+  if (isPlatformChannel(channel)) {
+    if (cancelled) return [];
+    const payoutOn = payoutDateFor(checkIn);
+    return [{ id: `${bookingId}_p1`, type: 'platform', amount, date: payoutOn, method: 'platform', reference: '', status: payoutOn <= today ? 'received' : 'expected' }];
+  }
   const deposit = Math.round((amount * 0.3) / 100) * 100;
   const out: BookingPayment[] = [{ id: `${bookingId}_p1`, type: 'deposit', amount: deposit, date: at(addDays(checkIn, -14)), method: 'mpesa', reference: '' }];
   if (!cancelled && checkIn <= today) out.push({ id: `${bookingId}_p2`, type: 'balance', amount: amount - deposit, date: checkIn, method: 'mpesa', reference: '' });

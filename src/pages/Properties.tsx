@@ -87,10 +87,11 @@ export function Properties() {
                 <th scope="col">Property</th>
                 <th scope="col">Listed since</th>
                 <th scope="col" className="num">Bookings</th>
-                <th scope="col" className="num">Revenue (this month)</th>
+                <th scope="col" className="num">Booked (this month)</th>
+                <th scope="col" className="num">Received (this month)</th>
                 <th scope="col" className="num">Occupancy</th>
-                <th scope="col" className="num">Est. tax</th>
-                <th scope="col" className="num">Est. profit</th>
+                <th scope="col" className="num">Profit (received)</th>
+                <th scope="col" className="num">Profit (booked)</th>
                 <th scope="col"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
@@ -104,9 +105,10 @@ export function Properties() {
                   <td>{p.listedSince ? formatDate(p.listedSince) : '-'}</td>
                   <td className="num">{count}</td>
                   <td className="num">{money(k.grossRevenue)}</td>
+                  <td className="num">{money(k.received)}</td>
                   <td className="num">{formatPct(k.occupancy)}</td>
-                  <td className="num">{money(k.estimatedTax)}</td>
-                  <td className={`num strong${k.netProfit < 0 ? ' neg' : ''}`}>{money(k.netProfit)}</td>
+                  <td className={`num strong${k.profitFromReceived < 0 ? ' neg' : ''}`}>{money(k.profitFromReceived)}</td>
+                  <td className={`num${k.netProfit < 0 ? ' neg' : ''}`}>{money(k.netProfit)}</td>
                   <td className="actions">
                     <Link className="btn btn-sm" to={`/app/properties/${p.id}/statement`} aria-label={`Statement for ${p.name}`}>
                       Statement
@@ -123,8 +125,9 @@ export function Properties() {
             </tbody>
           </table>
           <p className="muted small table-note">
-            “This month” is the full calendar month, including confirmed future stays. Profit = revenue − this property's charges − estimated tax. Tax is an
-            estimate from your Settings rate, not tax advice.
+            “This month” is the full calendar month. Booked = totals for stays this month (including confirmed future stays); Received = payments
+            received this month. Profit = that amount − this property's charges − estimated tax on it. Tax is an estimate from your Settings rate, not
+            tax advice.
           </p>
         </div>
       )}

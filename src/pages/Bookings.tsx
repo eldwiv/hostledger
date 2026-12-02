@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Field, Modal } from '../components/Modal';
 import { PageHeader } from '../components/Panels';
 import { Badge, DemoBadge, EmptyState } from '../components/States';
@@ -9,7 +9,24 @@ import { newId } from '../lib/format';
 import { allConflicts, findConflicts, matchesBookingSearch } from '../lib/bookings';
 import { CHANNEL_LABEL, PAYMENT_METHOD_LABEL, SOURCE_LABEL } from '../lib/labels';
 import { bookingNights } from '../lib/metrics';
-import { addBookingPayment, balanceDue, defaultDeposit, isPlatformChannel, paidSoFar, paymentsOf, paymentStatus, PAYMENT_STATUS_LABEL, round2 } from '../lib/bookingPayments';
+import {
+  addBookingPayment,
+  balanceDue,
+  defaultDeposit,
+  isPlatformChannel,
+  isReceivedPayment,
+  markPayoutReceived,
+  mismatchedInvoices,
+  paidSoFar,
+  payoutDateFor,
+  paymentsOf,
+  paymentStatus,
+  PAYMENT_STATUS_LABEL,
+  round2,
+  voidForReissue,
+} from '../lib/bookingPayments';
+import { formatMinor } from '../lib/money';
+import { invoiceTotal } from '../lib/invoices';
 import type { Booking, BookingPayment, Channel, Db, PaymentMethod } from '../lib/types';
 import { PaymentList, PaymentStatusCell, RecordBalanceForm } from '../components/BookingPayments';
 import { useNewParam } from './Properties';
@@ -32,6 +49,24 @@ export function Bookings() {
   const [prefill, setPrefill] = useState<Partial<Booking> | null>(null);
   // Booking whose balance payment is being recorded.
   const [recording, setRecording] = useState<Booking | null>(null);
+  const navigate = useNavigate();
+  /** Quick action: the expected platform payout arrived today. */
+  const markReceived = (b: Booking) => {
+    const pay = paymentsOf(b).find((x) => !isReceivedPayment(x));
+    if (!pay) return;
+    const r = markPayoutReceived(db, b.id, pay.id, today);
+    if (r.ok) update(() => r.db);
+  };
+  /** Issued totals stay fixed: void the old invoice and start a new one from the booking. */
+  const reissue = (b: Booking) => {
+    const inv = mismatchedInvoices(db, b)[0];
+    if (!inv) return;
+    if (!window.confirm(`Void ${inv.number} (issued for ${formatMinor(invoiceTotal(inv), inv.currency)}) and create a new invoice for the current total? Payments carry over to the new invoice.`)) return;
+    const r = voidForReissue(db, inv.id, b, new Date().toISOString());
+    if (!r.ok) return;
+    update(() => r.db);
+    navigate(`/app/invoices/new?booking=${b.id}`);
+  };
 
   const list = useMemo(() => {
     return db.bookings
@@ -147,6 +182,7 @@ export function Bookings() {
           onEdit={(b) => setEditing(b)}
           onDelete={removeBooking}
           onRecordBalance={(b) => setRecording(b)}
+          onMarkReceived={markReceived}
         />
       ) : list.length === 0 ? (
         <div className="card">
@@ -186,7 +222,8 @@ export function Bookings() {
                 <tr key={b.id} className={b.status === 'cancelled' ? 'row-muted' : undefined}>
                   <th scope="row">
                     {b.guestName || 'Guest'} <DemoBadge show={b.source === 'demo'} />
-                    {b.source === 'ical' && <Badge tone="info">iCal import</Badge>} {conflictIds.has(b.id) && <Badge tone="bad">Conflict</Badge>}
+                    {b.source === 'ical' && <Badge tone="info">iCal import</Badge>} {conflictIds.has(b.id) && <Badge tone="bad">Conflict</Badge>}{' '}
+                    {mismatchedInvoices(db, b).length > 0 && <Badge tone="warn">Invoice total differs</Badge>}
                   </th>
                   <td>{propName(b.propertyId)}</td>
                   <td><time dateTime={b.checkIn}>{formatDate(b.checkIn)}</time></td>
@@ -203,6 +240,16 @@ export function Bookings() {
                   </td>
                   <td>{cleanerName(b.cleanerId)}</td>
                   <td className="actions">
+                    {b.status === 'confirmed' && paymentsOf(b).some((x) => !isReceivedPayment(x)) && (
+                      <button type="button" className="btn btn-sm btn-primary" onClick={() => markReceived(b)}>
+                        Mark received<span className="sr-only"> payout for {b.guestName || 'guest'}</span>
+                      </button>
+                    )}
+                    {mismatchedInvoices(db, b).length > 0 && (
+                      <button type="button" className="btn btn-sm" onClick={() => reissue(b)}>
+                        Reissue invoice<span className="sr-only"> for {b.guestName || 'guest'}</span>
+                      </button>
+                    )}
                     {b.status === 'confirmed' && balanceDue(b) > 0 && (
                       <button type="button" className="btn btn-sm btn-primary" onClick={() => setRecording(b)}>
                         Record balance<span className="sr-only"> payment for {b.guestName || 'guest'}</span>
@@ -310,7 +357,8 @@ export function BookingForm({
     depositMethod: '' as PaymentMethod | '',
     depositRef: '',
     // Platform payout (Airbnb, Booking.com)
-    payoutDate: onlyPayout?.date ?? today,
+    payoutDate: onlyPayout?.date ?? '',
+    payoutDateTouched: !!onlyPayout,
     payoutRef: onlyPayout?.reference ?? '',
     // Cancelling a booking that has payments
     cancelChoice: '' as '' | 'keep' | 'refund',
@@ -330,11 +378,33 @@ export function BookingForm({
   const prefill = defaultDeposit(total, db.settings.depositPercent);
   const depositText = f.depositTouched ? f.depositAmount : prefill !== null ? String(prefill) : '';
   const depositValue = depositText.trim() === '' ? 0 : Number(depositText);
+  // Platform payouts are expected the day after check-in (until you change the date) and count once marked received.
+  const payoutDate = f.payoutDateTouched ? f.payoutDate : f.checkIn ? payoutDateFor(f.checkIn) : '';
   const pending: BookingPayment[] =
     mode === 'payout' && total > 0
-      ? [{ id: payments[0]?.id ?? 'new-payout', type: 'platform', amount: total, date: f.payoutDate, method: 'platform', reference: f.payoutRef.trim().toUpperCase() }]
+      ? [
+          {
+            id: payments[0]?.id ?? 'new-payout',
+            type: 'platform',
+            amount: total,
+            date: payoutDate,
+            method: 'platform',
+            reference: f.payoutRef.trim().toUpperCase(),
+            status: payments[0]?.status ?? 'expected',
+          },
+        ]
       : mode === 'deposit' && depositValue > 0 && Number.isFinite(depositValue)
-        ? [{ id: 'new-deposit', type: 'deposit', amount: depositValue, date: f.depositDate, method: f.depositMethod || null, reference: f.depositRef.trim().toUpperCase() }]
+        ? [
+            {
+              id: 'new-deposit',
+              // The whole total paid in one go is a Full payment.
+              type: round2(depositValue) === round2(total) ? 'full' : 'deposit',
+              amount: depositValue,
+              date: f.depositDate,
+              method: f.depositMethod || null,
+              reference: f.depositRef.trim().toUpperCase(),
+            },
+          ]
         : mode === 'list'
           ? payments
           : [];
@@ -358,12 +428,14 @@ export function BookingForm({
           if (depositValue > amount) return setErr('The deposit cannot be more than the total for the stay.');
           if (depositValue > 0 && (!f.depositDate || f.depositDate > today)) return setErr('Enter the date the deposit was received (not in the future).');
         }
-        if (mode === 'payout' && amount > 0 && (!f.payoutDate || f.payoutDate > today)) return setErr('Enter the payout date (not in the future).');
+        if (mode === 'payout' && amount > 0 && !payoutDate) return setErr('Enter the payout date.');
         if (showCancelChoice && !f.cancelChoice) return setErr('Choose whether to keep or refund what was paid.');
         if (f.cancelChoice === 'refund' && showCancelChoice && (!f.refundDate || f.refundDate > today)) return setErr('Enter the refund date (not in the future).');
         let saved: BookingPayment[] = pending.map((p) => (p.id.startsWith('new-') ? { ...p, id: newId('pay') } : p));
         if (showCancelChoice && f.cancelChoice === 'refund')
           saved = [...saved, { id: newId('pay'), type: 'refund', amount: paid, date: f.refundDate, method: null, reference: '' }];
+        // A cancelled booking's platform payout that never arrived won't come: drop it.
+        if (f.status === 'cancelled') saved = saved.filter(isReceivedPayment);
         onSave({
           // Keep fields this form doesn't edit (legacy payoutReceived, paymentMethod, paymentRef) exactly as stored.
           ...(initial?.id ? (initial as Booking) : {}),
@@ -477,10 +549,15 @@ export function BookingForm({
       {mode === 'payout' && (
         <fieldset className="pay-section">
           <legend>Platform payout</legend>
-          <p className="muted small">{CHANNEL_LABEL[f.channel]} bookings are recorded as one Platform payout for the full total. No deposit is taken.</p>
+          <p className="muted small">
+            {CHANNEL_LABEL[f.channel]} bookings are recorded as one Platform payout for the full total; no deposit is taken.{' '}
+            {payments[0] && isReceivedPayment(payments[0])
+              ? 'This payout has been received.'
+              : 'It stays “expected” and doesn’t count as received until you mark it received.'}
+          </p>
           <div className="form-grid">
-            <Field label="Payout date" htmlFor="b-pay-date">
-              <input id="b-pay-date" type="date" max={today} value={f.payoutDate} onChange={(e) => set('payoutDate', e.target.value)} />
+            <Field label={payments[0] && isReceivedPayment(payments[0]) ? 'Payout received on' : 'Payout expected on'} htmlFor="b-pay-date" hint="Defaults to the day after check-in.">
+              <input id="b-pay-date" type="date" value={payoutDate} onChange={(e) => setF((s) => ({ ...s, payoutDate: e.target.value, payoutDateTouched: true }))} />
             </Field>
             <Field label="Reference (optional)" htmlFor="b-pay-ref">
               <input id="b-pay-ref" value={f.payoutRef} onChange={(e) => set('payoutRef', e.target.value)} autoComplete="off" spellCheck={false} />
@@ -510,6 +587,12 @@ export function BookingForm({
           <dd>{f.status === 'cancelled' ? 'Cancelled' : PAYMENT_STATUS_LABEL[paymentStatus(preview)]}</dd>
         </div>
       </dl>
+      {initial?.id &&
+        mismatchedInvoices(db, { id: initial.id, amount: total }).map((inv) => (
+          <p key={inv.id} className="form-warning" role="status">
+            Invoice {inv.number} was issued for {formatMinor(invoiceTotal(inv), inv.currency)}. Issued invoices keep their total; after saving you can reissue it from the bookings list.
+          </p>
+        ))}
       {overpaid > 0 && f.status === 'confirmed' && (
         <p className="form-warning" role="status">
           Payments are {money(overpaid)} more than the total for the stay.

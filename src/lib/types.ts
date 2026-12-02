@@ -44,7 +44,7 @@ export interface Booking {
   source: RecordSource;
 }
 
-export type BookingPaymentType = 'deposit' | 'balance' | 'platform' | 'refund';
+export type BookingPaymentType = 'deposit' | 'balance' | 'full' | 'platform' | 'refund';
 
 export interface BookingPayment {
   id: string;
@@ -56,6 +56,8 @@ export interface BookingPayment {
   reference: string;
   /** Created automatically from a booking saved before payments existed. */
   migrated?: boolean;
+  /** Platform payouts start as 'expected' and don't count as received until marked received. Absent = received. */
+  status?: 'expected' | 'received';
 }
 
 export type PaymentMethod = 'mpesa' | 'card' | 'bank' | 'platform' | 'cash';
@@ -231,7 +233,7 @@ export type DeliveryChannel = 'email' | 'whatsapp' | 'share' | 'download' | 'oth
 
 export interface InvoiceEvent {
   at: string;
-  type: 'created' | 'issued' | 'sent' | 'delivery_failed' | 'payment' | 'payment_removed' | 'voided' | 'due_date_changed';
+  type: 'created' | 'issued' | 'sent' | 'delivery_failed' | 'payment' | 'payment_removed' | 'voided' | 'due_date_changed' | 'closed' | 'reopened';
   detail: string;
 }
 
@@ -253,6 +255,8 @@ export interface Invoice {
   bookingId: string | null;
   /** True for invoices created from a booking after payments were tracked: their payments follow the booking's. */
   fromBookingPayments?: boolean;
+  /** Set when the booking was cancelled and what was paid is kept: nothing more is due. */
+  closed?: { note: string; at: string } | null;
   delivery: 'not_sent' | 'sent' | 'failed';
   payments: InvoicePayment[];
   voidReason: string | null;

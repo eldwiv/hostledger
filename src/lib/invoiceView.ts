@@ -20,6 +20,7 @@ export const PILL_TONE: Record<DisplayStatus, 'muted' | 'gold' | 'rust' | 'good'
   overdue: 'rust',
   paid: 'good',
   void: 'muted',
+  closed: 'muted',
 };
 
 export interface BannerContent {
@@ -63,5 +64,7 @@ export function bannerContent(inv: Invoice, today: string, money: (m: number) =>
       return { title: 'Paid in full', sub: lastPayment ? `Last payment received ${formatDate(lastPayment.date)}.` : '', amount: total, amountLabel: 'Total paid' };
     case 'void':
       return { title: 'Void', sub: inv.voidReason ? `Reason: ${inv.voidReason}` : '', amount: total, amountLabel: 'Total' };
+    case 'closed':
+      return { title: 'Cancelled, deposit retained', sub: `The booking was cancelled. ${money(paid)} was kept; nothing more is due.`, amount: paid, amountLabel: 'Kept' };
   }
 }

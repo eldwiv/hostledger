@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { addDays, formatDate, startOfMonth } from '../lib/dates';
 import { isSpanStart, monthTitle, sameMonth, shiftMonth, summarise, unitMonth, type CalendarDay } from '../lib/calendar';
 import { CHANNEL_LABEL } from '../lib/labels';
-import { balanceDue, paidSoFar, paymentStatus, PAYMENT_STATUS_LABEL } from '../lib/bookingPayments';
+import { balanceDue, paidSoFar, paymentsOf, paymentStatus, PAYMENT_STATUS_LABEL } from '../lib/bookingPayments';
 import { bookingNights } from '../lib/metrics';
 import type { Booking, Db, RecordSource } from '../lib/types';
 import { Badge, DemoBadge } from './States';
@@ -28,6 +28,7 @@ export function BookingCalendar({
   onEdit,
   onDelete,
   onRecordBalance,
+  onMarkReceived,
 }: {
   db: Db;
   today: string;
@@ -38,6 +39,7 @@ export function BookingCalendar({
   onEdit: (b: Booking) => void;
   onDelete: (b: Booking) => void;
   onRecordBalance: (b: Booking) => void;
+  onMarkReceived: (b: Booking) => void;
 }) {
   const [month, setMonth] = useState(() => startOfMonth(today));
   const [selected, setSelected] = useState(today);
@@ -295,12 +297,17 @@ export function BookingCalendar({
                 </p>
                 <p className="small">
                   Paid so far {money(paidSoFar(b))} · Balance due <strong>{money(balanceDue(b))}</strong> ·{' '}
-                  <Badge tone={paymentStatus(b) === 'paid' ? 'good' : paymentStatus(b) === 'deposit' ? 'info' : 'warn'}>{PAYMENT_STATUS_LABEL[paymentStatus(b)]}</Badge>
+                  <Badge tone={paymentStatus(b) === 'paid' ? 'good' : paymentStatus(b) === 'deposit' ? 'info' : paymentStatus(b) === 'payout' ? 'neutral' : 'warn'}>{PAYMENT_STATUS_LABEL[paymentStatus(b)]}</Badge>
                 </p>
                 <p className="small">
                   <Badge>{CHANNEL_LABEL[b.channel]}</Badge> <Badge tone={b.source === 'ical' ? 'info' : 'neutral'}>{SOURCE_SHORT[b.source]}</Badge>
                 </p>
                 <div className="row-gap">
+                  {paymentsOf(b).some((x) => x.status === 'expected') && (
+                    <button type="button" className="btn btn-sm btn-primary" onClick={() => onMarkReceived(b)}>
+                      Mark payout received<span className="sr-only"> for {b.guestName || 'guest'}</span>
+                    </button>
+                  )}
                   {balanceDue(b) > 0 && (
                     <button type="button" className="btn btn-sm btn-primary" onClick={() => onRecordBalance(b)}>
                       Record balance payment<span className="sr-only"> for {b.guestName || 'guest'}</span>

@@ -6,7 +6,7 @@ import type { Booking, PaymentMethod } from '../lib/types';
 import { Field } from './Modal';
 import { Badge } from './States';
 
-const TONE = { unpaid: 'warn', deposit: 'info', paid: 'good' } as const;
+const TONE = { unpaid: 'warn', deposit: 'info', payout: 'neutral', paid: 'good' } as const;
 
 /** Payment status for the bookings list: derived from the booking's payments, never stored. */
 export function PaymentStatusCell({ b, money }: { b: Booking; money: (v: number) => string }) {
@@ -22,6 +22,7 @@ export function PaymentStatusCell({ b, money }: { b: Booking; money: (v: number)
     <span className="pay-status">
       <Badge tone={TONE[s]}>{PAYMENT_STATUS_LABEL[s]}</Badge>
       {bal > 0 && <span className="small block">Balance {money(bal)}</span>}
+      {s === 'payout' && <span className="small block">Expected {formatDate(paymentsOf(b).find((p) => p.status === 'expected')?.date ?? '')}</span>}
     </span>
   );
 }
@@ -41,6 +42,7 @@ export function PaymentList({ b, money, onRemove }: { b: Pick<Booking, 'payments
               {formatDate(p.date)}
               {p.method ? ` · ${PAYMENT_METHOD_LABEL[p.method]}` : ''}
               {p.reference ? ` · ${p.reference}` : ''}
+              {p.status === 'expected' ? ' · expected, not yet received' : ''}
               {p.migrated ? ' · recorded automatically when payments were introduced' : ''}
             </span>
           </span>

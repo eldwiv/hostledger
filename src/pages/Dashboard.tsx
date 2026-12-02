@@ -176,7 +176,7 @@ export function Dashboard() {
             value={money(cash.cashOnHand)}
             info={`Payments received to date (${money(cash.received)}), minus refunds and charges marked paid.`}
           />
-          <CashItem label="Expected" value={money(cash.expected)} info="Balances still owed on confirmed bookings: their totals minus the payments received." />
+          <CashItem label="Expected" value={money(cash.expected)} info="Still to come on confirmed bookings: balances guests owe, plus platform payouts not yet marked received." />
           <CashItem
             label="Payables"
             value={money(cash.payables)}

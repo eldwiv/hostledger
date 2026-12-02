@@ -135,20 +135,30 @@ export function Statement() {
             <h3 id="st-sum">Summary</h3>
             <dl className="statement-summary">
               <div>
-                <dt>Gross revenue</dt>
+                <dt>Gross revenue (booked)</dt>
                 <dd>{money(k.grossRevenue)}</dd>
+              </div>
+              <div>
+                <dt>Received in period</dt>
+                <dd>{money(k.received)}</dd>
               </div>
               <div>
                 <dt>Charges</dt>
                 <dd>− {money(k.charges)}</dd>
               </div>
               <div>
-                <dt>Estimated tax ({db.settings.taxRate}% of {db.settings.taxBasis === 'gross' ? 'gross revenue' : 'profit'})</dt>
-                <dd>− {money(k.estimatedTax)}</dd>
+                <dt>Estimated tax on received ({db.settings.taxRate}% of {db.settings.taxBasis === 'gross' ? 'gross' : 'profit'})</dt>
+                <dd>− {money(k.estimatedTaxOnReceived)}</dd>
               </div>
               <div className="statement-total">
-                <dt>Net result</dt>
-                <dd className={k.netProfit < 0 ? 'neg' : undefined}>{money(k.netProfit)}</dd>
+                <dt>Net result (received)</dt>
+                <dd className={k.profitFromReceived < 0 ? 'neg' : undefined}>{money(k.profitFromReceived)}</dd>
+              </div>
+              <div>
+                <dt>Net result (booked)</dt>
+                <dd className={k.netProfit < 0 ? 'neg' : undefined}>
+                  {money(k.netProfit)} <span className="muted small">(tax on booked {money(k.estimatedTax)})</span>
+                </dd>
               </div>
               <div>
                 <dt>Occupancy</dt>
@@ -251,7 +261,8 @@ export function Statement() {
 
           <footer className="statement-foot muted small">
             <p>
-              Revenue is booking income spread evenly across each stay's nights; stays crossing the period edge are split. Charges are those assigned to
+              Booked revenue is each stay's total spread evenly across its nights; stays crossing the period edge are split. Received is the payments
+              dated in the period (expected platform payouts not included), minus refunds. Charges are those assigned to
               this property (portfolio-wide charges are not included). Estimated tax uses the rate set in the app and is not tax advice.
               {st.taxPaid > 0 && ` Tax payments recorded in this period: ${money(st.taxPaid)} (not deducted above).`}
             </p>

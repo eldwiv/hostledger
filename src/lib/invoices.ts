@@ -19,7 +19,8 @@ export function amountPaid(inv: Pick<Invoice, 'payments'>): number {
 }
 
 export function balanceDue(inv: Invoice): number {
-  return inv.status === 'void' ? 0 : invoiceTotal(inv) - amountPaid(inv);
+  // Void, or closed because the booking was cancelled and its deposit kept: nothing more is due.
+  return inv.status === 'void' || inv.closed ? 0 : invoiceTotal(inv) - amountPaid(inv);
 }
 
 export function paymentState(inv: Invoice): PaymentState {
@@ -39,10 +40,11 @@ export function daysOverdue(inv: Invoice, today: ISODate): number {
 }
 
 /** One status label for lists and badges. */
-export type DisplayStatus = 'draft' | 'void' | 'paid' | 'overdue' | 'partial' | 'unpaid';
+export type DisplayStatus = 'draft' | 'void' | 'closed' | 'paid' | 'overdue' | 'partial' | 'unpaid';
 export function displayStatus(inv: Invoice, today: ISODate): DisplayStatus {
   if (inv.status === 'draft') return 'draft';
   if (inv.status === 'void') return 'void';
+  if (inv.closed) return 'closed';
   const ps = paymentState(inv);
   if (ps === 'paid') return 'paid';
   if (isOverdue(inv, today)) return 'overdue';
@@ -52,6 +54,7 @@ export function displayStatus(inv: Invoice, today: ISODate): DisplayStatus {
 export const STATUS_LABEL: Record<DisplayStatus, string> = {
   draft: 'Draft',
   void: 'Void',
+  closed: 'Cancelled, deposit retained',
   paid: 'Paid',
   overdue: 'Overdue',
   partial: 'Partially paid',
