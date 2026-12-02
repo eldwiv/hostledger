@@ -8,7 +8,7 @@ import { addDays, formatDate } from '../lib/dates';
 import { CURRENCIES, newId } from '../lib/format';
 import { invoiceTotal, newDraft } from '../lib/invoices';
 import { bookingNights } from '../lib/metrics';
-import { formatMinor, lineTotal, minorDigits, minorToInput, parseMoney } from '../lib/money';
+import { formatMinor, formatMinorPlain, lineTotal, minorDigits, minorToInput, parseMoney } from '../lib/money';
 import type { Db, Invoice, InvoiceLine } from '../lib/types';
 
 /** Draft from a booking: guest as customer, the stay as one line. */
@@ -155,8 +155,8 @@ export function InvoiceEditor() {
       </PageHeader>
 
       <div className="editor-grid">
-        <section className="card panel" aria-labelledby="ed-cust">
-          <h2 id="ed-cust">Bill to</h2>
+        <section className="card panel inv-section" aria-labelledby="ed-cust">
+          <h2 id="ed-cust" className="inv-bar">Bill to</h2>
           {customers.length > 0 && (
             <Field label="Fill from a previous customer" htmlFor="customer-pick">
               <select
@@ -193,8 +193,8 @@ export function InvoiceEditor() {
           </Field>
         </section>
 
-        <section className="card panel" aria-labelledby="ed-det">
-          <h2 id="ed-det">Details</h2>
+        <section className="card panel inv-section" aria-labelledby="ed-det">
+          <h2 id="ed-det" className="inv-bar">Details</h2>
           <div className="form-grid">
             <Field label="Issue date" htmlFor="issue-date">
               <input id="issue-date" type="date" value={draft.issueDate} onChange={(e) => set('issueDate', e.target.value)} />
@@ -236,8 +236,8 @@ export function InvoiceEditor() {
         </section>
       </div>
 
-      <section className="card panel" aria-labelledby="ed-lines">
-        <h2 id="ed-lines">Line items</h2>
+      <section className="card panel inv-section" aria-labelledby="ed-lines">
+        <h2 id="ed-lines" className="inv-bar">Line items</h2>
         <div className="table-wrap">
           <table className="table lines-table">
             <caption className="sr-only">Line items. Use the move buttons to reorder.</caption>
@@ -246,7 +246,7 @@ export function InvoiceEditor() {
                 <th scope="col">Description</th>
                 <th scope="col" className="num">Qty</th>
                 <th scope="col" className="num">Unit price ({draft.currency})</th>
-                <th scope="col" className="num">Amount</th>
+                <th scope="col" className="num">Amount ({draft.currency})</th>
                 <th scope="col">
                   <span className="sr-only">Actions</span>
                 </th>
@@ -293,7 +293,7 @@ export function InvoiceEditor() {
                       }}
                     />
                   </td>
-                  <td className="num">{l.unitPrice >= 0 && l.quantity > 0 ? formatMinor(lineTotal(l.quantity, l.unitPrice), draft.currency) : '-'}</td>
+                  <td className="num">{l.unitPrice >= 0 && l.quantity > 0 ? formatMinorPlain(lineTotal(l.quantity, l.unitPrice), draft.currency) : '-'}</td>
                   <td className="actions">
                     <button type="button" id={`line-${l.id}-up`} className="btn btn-xs" disabled={i === 0} onClick={() => moveLine(i, -1)} aria-label={`Move line ${i + 1} up`}>
                       ↑
@@ -328,14 +328,14 @@ export function InvoiceEditor() {
       </section>
 
       <div className="editor-grid">
-        <section className="card panel" aria-labelledby="ed-pay">
-          <h2 id="ed-pay">How to pay</h2>
+        <section className="card panel inv-section" aria-labelledby="ed-pay">
+          <h2 id="ed-pay" className="inv-bar">How to pay</h2>
           <Field label="Payment instructions" htmlFor="pay-instructions" hint="Defaults come from Settings → Invoices.">
             <textarea id="pay-instructions" rows={3} value={draft.paymentInstructions} onChange={(e) => set('paymentInstructions', e.target.value)} />
           </Field>
         </section>
-        <section className="card panel" aria-labelledby="ed-notes">
-          <h2 id="ed-notes">Notes</h2>
+        <section className="card panel inv-section" aria-labelledby="ed-notes">
+          <h2 id="ed-notes" className="inv-bar">Notes</h2>
           <Field label="Notes for the customer" htmlFor="inv-notes">
             <textarea id="inv-notes" rows={3} value={draft.notes} onChange={(e) => set('notes', e.target.value)} />
           </Field>

@@ -29,12 +29,18 @@ export function minorToInput(minor: number, currency: string): string {
 
 /** Formats minor units with the currency's own decimals, e.g. "KES 1,234.50". */
 export function formatMinor(minor: number, currency: string): string {
+  const sign = minor < 0 ? '-' : '';
+  return `${sign}${currency} ${formatMinorPlain(Math.abs(minor), currency)}`;
+}
+
+/** Minor units as a number without the currency code, e.g. "1,234.50" (for columns headed with the currency). */
+export function formatMinorPlain(minor: number, currency: string): string {
   const d = minorDigits(currency);
   const sign = minor < 0 ? '-' : '';
   const abs = Math.abs(minor);
   const whole = Math.floor(abs / 10 ** d).toLocaleString('en');
   const frac = d ? `.${String(abs % 10 ** d).padStart(d, '0')}` : '';
-  return `${sign}${currency} ${whole}${frac}`;
+  return `${sign}${whole}${frac}`;
 }
 
 /** Line total in minor units: quantity (up to 2 decimals) x unit price, rounded half away from zero. */
