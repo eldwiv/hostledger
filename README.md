@@ -51,6 +51,21 @@ loaded through an async API (`src/data/storage.ts`) so loading and error states 
 - **Insights month comparisons** (busiest, quietest, highest rate) leave out the current, unfinished month (`completedMonths`).
 - **Landing page pricing** text: free one-week trial, then KES 500 per month. Text only: no trial or billing is enforced.
 
+## Booking calendar
+
+Bookings → **Calendar** (the List view stays the default; the choice is remembered in this browser) shows one unit at a time for a month.
+It reads the same records as the list (`db.bookings`, plus imports still awaiting review in `db.synced`), so adding, editing or deleting in
+either view shows up in the other immediately. Logic is in `src/lib/calendar.ts` (pure, tested); the view is `src/components/BookingCalendar.tsx`.
+
+- Each day is a night: a stay covers check-in up to, not including, check-out, so a same-day turnover is not a conflict.
+- Booked nights are grey with the date struck through; the guest name and the booking's stored amount (total for the stay) appear where
+  the stay starts, at each week row and at the start of the month. No payment method or reference is shown.
+- Overlapping stays on the same unit get a red “!” and a notice, and both are listed; nothing is hidden. Units never mix.
+- Imports still awaiting review (from an iCal file or the nightly iCal sync) show in dashed amber with no amount, linking to Synced bookings.
+  Cancelled bookings don't occupy dates.
+- Click a free day to add a booking from that date (the existing booking form, prefilled with the unit and date); click a booked day to edit or delete.
+  Arrow keys move between days, Page Up/Down change month.
+
 ## Invoices (first slice)
 
 Finances → **Invoices**: draft, issue, send, download, record payments with receipts, overdue flag, void with reason, list and search.

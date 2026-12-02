@@ -1848,6 +1848,249 @@ h2.kpi-label {
   }
 }
 
+/* ---------- Booking calendar (Bookings page) ---------- */
+.cal-panel {
+  display: grid;
+  gap: 14px;
+}
+.cal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+}
+.cal-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cal-title {
+  min-width: 150px;
+  text-align: center;
+  font-size: 1.1rem;
+}
+.cal-summary {
+  margin-top: -4px;
+}
+.cal-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.cal-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cal-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+}
+.sw-booked {
+  background: var(--surface-2);
+  background-image: linear-gradient(135deg, transparent 45%, var(--border-strong) 45%, var(--border-strong) 55%, transparent 55%);
+}
+.sw-pending {
+  background: var(--warn-bg);
+  border-style: dashed;
+  border-color: var(--warn);
+}
+.sw-conflict {
+  background: var(--bad-bg);
+  border-color: var(--bad);
+}
+.sw-today {
+  border: 2px solid var(--accent);
+}
+.cal {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 4px;
+  margin: 0 -4px;
+}
+.cal th {
+  font-size: 0.75rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  padding: 2px 0 4px;
+}
+.cal td {
+  padding: 0;
+  vertical-align: top;
+}
+.cal-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 84px;
+  padding: 6px 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+.cal-day:hover {
+  border-color: var(--border-strong);
+}
+.cal-day.out {
+  color: var(--text-muted);
+  border-style: dotted;
+}
+.cal-day.out.free {
+  background: var(--bg);
+}
+.cal-num {
+  font-weight: 650;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.cal-day.booked {
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+.cal-day.booked .cal-num {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+.cal-day.pending {
+  background: var(--warn-bg);
+  border-style: dashed;
+  border-color: var(--warn);
+}
+.cal-day.conflict {
+  background: var(--bad-bg);
+  border-color: var(--bad);
+}
+.cal-day.today {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.cal-day.selected {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.cal-flag {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--bad);
+  color: var(--surface);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+.cal-label {
+  display: grid;
+  min-width: 0;
+  width: 100%;
+  font-size: 0.78rem;
+  line-height: 1.25;
+}
+.cal-guest {
+  color: var(--text);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cal-amount {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cal-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: var(--border-strong);
+}
+.cal-day.pending .cal-bar {
+  background: var(--warn);
+}
+.cal-day.conflict .cal-bar {
+  background: var(--bad);
+}
+.cal-detail {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  display: grid;
+  gap: 10px;
+}
+.cal-stays {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.cal-stays > li {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+@media (max-width: 640px) {
+  .cal {
+    border-spacing: 2px;
+    margin: 0 -2px;
+  }
+  .cal-day {
+    min-height: 48px;
+    padding: 4px;
+    align-items: center;
+  }
+  .cal-label {
+    display: none;
+  }
+  .cal-flag {
+    top: 2px;
+    right: 2px;
+    width: 14px;
+    height: 14px;
+    font-size: 0.65rem;
+  }
+  .cal-title {
+    min-width: 0;
+    font-size: 1rem;
+  }
+  .cal-toolbar .field-inline,
+  .cal-toolbar .select {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cal-day {
+    transition: none;
+  }
+}
+
 @media print {
   :root,
   :root[data-theme='dark'] {
