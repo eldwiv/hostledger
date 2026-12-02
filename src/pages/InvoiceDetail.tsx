@@ -67,6 +67,11 @@ export function InvoiceDetail() {
   };
   const at = () => new Date().toISOString();
   const balance = balanceDue(inv);
+  const pdfCtx = {
+    property: inv.propertyId ? db.properties.find((p) => p.id === inv.propertyId) : undefined,
+    booking: inv.bookingId ? db.bookings.find((b) => b.id === inv.bookingId) : undefined,
+    today,
+  };
 
   return (
     <div className="page">
@@ -99,7 +104,7 @@ export function InvoiceDetail() {
             <button type="button" className="btn btn-primary" onClick={() => setDialog('issue')}>
               Issue invoice
             </button>
-            <button type="button" className="btn" onClick={() => downloadBytes(renderInvoicePdf(inv), fileName(inv))}>
+            <button type="button" className="btn" onClick={() => downloadBytes(renderInvoicePdf(inv, pdfCtx), fileName(inv))}>
               Download draft PDF
             </button>
             <button
@@ -125,7 +130,7 @@ export function InvoiceDetail() {
                 Record payment
               </button>
             )}
-            <button type="button" className="btn" onClick={() => downloadBytes(renderInvoicePdf(inv), fileName(inv))}>
+            <button type="button" className="btn" onClick={() => downloadBytes(renderInvoicePdf(inv, pdfCtx), fileName(inv))}>
               Download PDF
             </button>
             {inv.delivery === 'sent' && (
@@ -148,7 +153,7 @@ export function InvoiceDetail() {
           </>
         )}
         {inv.status === 'void' && (
-          <button type="button" className="btn" onClick={() => downloadBytes(renderInvoicePdf(inv), fileName(inv))}>
+          <button type="button" className="btn" onClick={() => downloadBytes(renderInvoicePdf(inv, pdfCtx), fileName(inv))}>
             Download PDF
           </button>
         )}

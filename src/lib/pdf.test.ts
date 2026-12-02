@@ -54,4 +54,20 @@ describe('invoice and receipt PDFs', () => {
     expect(balanceAfter(inv, 'p2')).toBe(30000);
     expect(str(renderReceiptPdf(inv, inv.payments[0]))).toContain('(RCT-0001) Tj');
   });
+  it('draws the reference layout: banner, booking card, schedule and coloured boxes', () => {
+    const one: Invoice = { ...inv, lines: [{ id: 'a', description: 'Accommodation charges', quantity: 18, unitPrice: 700000 }], payments: [] };
+    const s = str(
+      renderInvoicePdf(one, {
+        property: { id: 'p', name: 'House B15-11', location: 'Kilimani', listedSince: null, source: 'manual' },
+        booking: { id: 'b', propertyId: 'p', guestName: 'Jane', checkIn: '2027-03-07', checkOut: '2027-03-25', amount: 0, channel: 'direct', status: 'confirmed', payoutReceived: false, cleanerId: null, notes: '', source: 'manual' },
+        today: '2026-12-01',
+      }),
+    );
+    expect(s).toContain('(PAYMENT DUE, NOT YET RECEIVED) Tj');
+    expect(s).toContain('(STAY \\(18 NIGHTS\\)) Tj');
+    expect(s).toContain('(PAYMENT SCHEDULE) Tj');
+    expect(s).toContain('(Balance due) Tj');
+    expect(s).toMatch(/ rg /);
+    expect(s).toMatch(/ c /);
+  });
 });
