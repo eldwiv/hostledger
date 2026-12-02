@@ -41,7 +41,7 @@ function customerBlock(doc: PdfDoc, label: string, inv: Invoice, y: number): num
   y += 14;
   doc.text(M, y, inv.customer.name, { size: 11, font: 'bold' });
   y += 14;
-  for (const part of [inv.customer.address, inv.customer.email, inv.customer.phone].filter((x) => x.trim())) {
+  for (const part of [inv.customer.email, inv.customer.phone].filter((x) => x.trim())) {
     for (const l of wrapText(part, 9, 260)) {
       doc.text(M, y, l, { size: 9 });
       y += 12;
@@ -150,7 +150,6 @@ export function renderInvoicePdf(inv: Invoice, ctx: InvoicePdfContext = {}): Uin
   const guestRows: FieldRow[] = [field('Name', inv.customer.name || '-')];
   const contact = [inv.customer.email, inv.customer.phone].filter((x) => x.trim());
   if (contact.length) guestRows.push(field('Contact', contact.join('\n')));
-  if (inv.customer.address.trim()) guestRows.push(field('Address', inv.customer.address));
   const bookingRows: FieldRow[] = [];
   if (property) bookingRows.push(field('Property', property.name));
   if (property?.location.trim()) bookingRows.push(field('Location', property.location));

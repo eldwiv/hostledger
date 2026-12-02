@@ -72,12 +72,6 @@ export function InvoiceDocument({ inv, db, today }: { inv: Invoice; db: Db; toda
                 </dd>
               </div>
             )}
-            {inv.customer.address.trim() && (
-              <div>
-                <dt>Address</dt>
-                <dd className="pre">{inv.customer.address}</dd>
-              </div>
-            )}
           </dl>
         </section>
         {(property || booking) && (
