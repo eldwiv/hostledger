@@ -45,7 +45,7 @@ export function buildDemoData(today: ISODate): Pick<Db, 'properties' | 'bookings
         amount,
         channel: channels[Math.floor(rand() * channels.length)],
         status: cancelled ? 'cancelled' : 'confirmed',
-        payoutReceived: checkOut <= today,
+        payoutReceived: true,
         cleanerId: rand() < 0.8 ? cleaners[Math.floor(rand() * 2)].id : null,
         notes: '',
         source: 'demo',

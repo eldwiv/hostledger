@@ -8,7 +8,7 @@ import { formatDate } from '../lib/dates';
 import { newId } from '../lib/format';
 import { allConflicts, findConflicts, matchesBookingSearch } from '../lib/bookings';
 import { CHANNEL_LABEL, PAYMENT_METHOD_LABEL, SOURCE_LABEL } from '../lib/labels';
-import { bookingNights, isReceived } from '../lib/metrics';
+import { bookingNights } from '../lib/metrics';
 import type { Booking, Channel, Db, PaymentMethod } from '../lib/types';
 import { useNewParam } from './Properties';
 import { BookingCalendar } from '../components/BookingCalendar';
@@ -72,7 +72,7 @@ export function Bookings() {
 
   return (
     <div className="page">
-      <PageHeader title="Bookings" subtitle="Stays across all your properties. Amount is the booking income for the whole stay.">
+      <PageHeader title="Bookings" subtitle="Stays across all your properties. Amount is what was received for the whole stay.">
         <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
           Add booking
         </button>
@@ -191,19 +191,7 @@ export function Bookings() {
                   <td>{CHANNEL_LABEL[b.channel]}</td>
                   <td>{b.status === 'confirmed' ? <Badge tone="good">Confirmed</Badge> : <Badge>Cancelled</Badge>}</td>
                   <td>
-                    {b.status === 'cancelled' ? (
-                      '-'
-                    ) : isReceived(b, today) ? (
-                      <Badge tone="good">Received</Badge>
-                    ) : (
-                      <button
-                        type="button"
-                        className="btn btn-xs"
-                        onClick={() => update((d) => ({ ...d, bookings: d.bookings.map((x) => (x.id === b.id ? { ...x, payoutReceived: true } : x)) }))}
-                      >
-                        Mark received<span className="sr-only"> for {b.guestName || 'guest'}</span>
-                      </button>
-                    )}
+                    {b.status === 'cancelled' ? '-' : <Badge tone="good">Received</Badge>}
                   </td>
                   <td>
                     {b.paymentMethod ? PAYMENT_METHOD_LABEL[b.paymentMethod] : '-'}
@@ -229,7 +217,7 @@ export function Bookings() {
               ))}
             </tbody>
           </table>
-          <p className="muted small table-note">A payout counts as received once checkout has passed, or earlier if you mark it received.</p>
+          <p className="muted small table-note">Every booking is recorded as paid: the amount is what was received for the whole stay.</p>
         </div>
       )}
       <Modal title={editing ? 'Edit booking' : 'Add booking'} open={adding || !!editing || !!prefill} onClose={close}>
@@ -268,7 +256,6 @@ export function BookingForm({
     amount: initial?.amount !== undefined ? String(initial.amount) : '',
     channel: (initial?.channel ?? 'airbnb') as Channel,
     status: initial?.status ?? 'confirmed',
-    payoutReceived: initial?.payoutReceived ?? false,
     cleanerId: initial?.cleanerId ?? '',
     notes: initial?.notes ?? '',
     paymentMethod: (initial?.paymentMethod ?? '') as PaymentMethod | '',
@@ -297,7 +284,8 @@ export function BookingForm({
           amount,
           channel: f.channel,
           status: f.status,
-          payoutReceived: f.payoutReceived,
+          // Every saved booking counts as paid; the field is kept so stored data keeps its shape.
+          payoutReceived: true,
           cleanerId: f.cleanerId || null,
           notes: f.notes,
           paymentMethod: f.paymentMethod || null,
@@ -326,7 +314,7 @@ export function BookingForm({
         <Field label="Check-out" htmlFor="b-out">
           <input id="b-out" type="date" value={f.checkOut} onChange={(e) => set('checkOut', e.target.value)} required />
         </Field>
-        <Field label={`Amount (${db.settings.currency})`} htmlFor="b-amt" hint="Booking income for the whole stay.">
+        <Field label={`Amount received (${db.settings.currency})`} htmlFor="b-amt" hint="Payment already received for the whole stay.">
           <input id="b-amt" type="number" min="0" step="any" inputMode="decimal" value={f.amount} onChange={(e) => set('amount', e.target.value)} required />
         </Field>
         <Field label="Channel" htmlFor="b-ch">
@@ -382,10 +370,6 @@ export function BookingForm({
           You can still save; check the dates first.
         </div>
       )}
-      <div className="checkbox">
-        <input id="b-paid" type="checkbox" checked={f.payoutReceived} onChange={(e) => set('payoutReceived', e.target.checked)} />
-        <label htmlFor="b-paid">Payout already received</label>
-      </div>
       <Field label="Notes" htmlFor="b-notes">
         <textarea id="b-notes" rows={2} value={f.notes} onChange={(e) => set('notes', e.target.value)} />
       </Field>

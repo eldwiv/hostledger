@@ -167,9 +167,8 @@ export function Dashboard() {
           <CashItem
             label="Cash on hand"
             value={money(cash.cashOnHand)}
-            info="Estimate. A stay counts as received once its checkout has passed (or when you mark its payout received), minus charges marked paid."
+            info="Estimate. Every booking counts as received when it's saved, minus charges marked paid."
           />
-          <CashItem label="Receivable" value={money(cash.receivable)} info="Payouts still expected from confirmed bookings." />
           <CashItem
             label="Payables"
             value={money(cash.payables)}
@@ -181,7 +180,7 @@ export function Dashboard() {
             tone={cash.overdue > 0 ? 'bad' : undefined}
             info={`Unpaid charges past their due date (${cash.overdueCount}).`}
           />
-          <CashItem label="Projected net position" value={money(cash.projectedNet)} info="Cash on hand + receivable − payables." strong />
+          <CashItem label="Projected net position" value={money(cash.projectedNet)} info="Cash on hand − payables." strong />
         </dl>
       </section>
 

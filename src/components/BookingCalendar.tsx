@@ -93,7 +93,7 @@ export function BookingCalendar({
     if (d.date === today) parts.push('today');
     if (d.conflict) parts.push('conflict: overlapping stays');
     if (d.bookings.length) {
-      for (const b of d.bookings) parts.push(`booked, ${b.guestName || 'guest'}, ${money(b.amount)} for the stay, ${CHANNEL_LABEL[b.channel]}`);
+      for (const b of d.bookings) parts.push(`booked, ${b.guestName || 'guest'}, ${money(b.amount)} received for the stay, ${CHANNEL_LABEL[b.channel]}`);
     } else if (d.pending.length) parts.push('imported stay awaiting review');
     else parts.push('available');
     for (const b of d.checkOuts) parts.push(`${b.guestName || 'guest'} checks out`);
@@ -276,7 +276,7 @@ export function BookingCalendar({
                   <span className="strong num">{money(b.amount)}</span>
                 </div>
                 <p className="small muted">
-                  {formatDate(b.checkIn)} to {formatDate(b.checkOut)} · {bookingNights(b)} night{bookingNights(b) === 1 ? '' : 's'} · amount for the stay
+                  {formatDate(b.checkIn)} to {formatDate(b.checkOut)} · {bookingNights(b)} night{bookingNights(b) === 1 ? '' : 's'} · amount received for the stay
                 </p>
                 <p className="small">
                   <Badge>{CHANNEL_LABEL[b.channel]}</Badge> <Badge tone={b.source === 'ical' ? 'info' : 'neutral'}>{SOURCE_SHORT[b.source]}</Badge>

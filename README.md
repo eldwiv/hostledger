@@ -99,11 +99,10 @@ when the denominator is 0 and render as "-".
 | ADR | Gross revenue ÷ booked nights |
 | RevPAR | Gross revenue ÷ available nights |
 | Upcoming check-ins | Confirmed arrivals in the next 30 days |
-| Cash on hand | Received stays (checkout passed, or payout marked received) − charges marked paid |
-| Receivable | Confirmed bookings not yet received |
+| Cash on hand | All confirmed bookings (every saved booking counts as paid) − charges marked paid |
 | Payables | Unpaid charges + estimated tax due (year-to-date estimate − "Tax payment" charges this year) |
 | Overdue | Unpaid charges past their due date |
-| Projected net position | Cash + receivable − payables |
+| Projected net position | Cash on hand − payables |
 
 ## Nightly iCal sync
 

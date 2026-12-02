@@ -188,9 +188,9 @@ describe('cashPosition', () => {
   const d = db({
     properties: [prop('p1')],
     bookings: [
-      booking({ checkIn: '2026-03-01', checkOut: '2026-03-05', amount: 400 }), // checked out: received
-      booking({ checkIn: '2026-03-20', checkOut: '2026-03-22', amount: 200, payoutReceived: true }), // paid early
-      booking({ checkIn: '2026-03-14', checkOut: '2026-03-18', amount: 300 }), // receivable
+      booking({ checkIn: '2026-03-01', checkOut: '2026-03-05', amount: 400 }), // past stay
+      booking({ checkIn: '2026-03-20', checkOut: '2026-03-22', amount: 200, payoutReceived: true }), // future stay
+      booking({ checkIn: '2026-03-14', checkOut: '2026-03-18', amount: 300, payoutReceived: false }), // legacy flag false: still counts as paid
       booking({ checkIn: '2026-04-01', checkOut: '2026-04-03', amount: 999, status: 'cancelled' }),
     ],
     charges: [
@@ -201,17 +201,17 @@ describe('cashPosition', () => {
     settings: { ...emptyDb().settings, taxRate: 10, taxBasis: 'gross' },
   });
 
-  it('follows the documented formulas', () => {
+  it('follows the documented formulas: every saved booking counts as paid', () => {
     const c = cashPosition(d, today);
-    expect(c.cashOnHand).toBe(600 - 100);
-    expect(c.receivable).toBe(300);
+    expect(c.cashOnHand).toBe(400 + 200 + 300 - 100); // cancelled stays don't count; paid charges are subtracted
+    expect('receivable' in c).toBe(false);
     expect(c.unpaidCharges).toBe(120);
     expect(c.overdue).toBe(50);
     expect(c.overdueCount).toBe(1);
     // YTD (through today): 400 + 2 of 4 nights of the 300 stay (150); the 200 stay starts after today.
     expect(c.estimatedTaxDue).toBeCloseTo(55);
     expect(c.payables).toBeCloseTo(120 + 55);
-    expect(c.projectedNet).toBeCloseTo(500 + 300 - 175);
+    expect(c.projectedNet).toBeCloseTo(800 - 175);
   });
 
   it('subtracts recorded tax payments from tax due, never below zero', () => {

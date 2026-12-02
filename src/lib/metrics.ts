@@ -160,14 +160,8 @@ export function recentCheckIns(bookings: Booking[], today: ISODate, days = 30): 
   return bookings.filter((b) => isConfirmed(b) && b.checkIn >= start && b.checkIn < today);
 }
 
-/** A stay counts as received once checkout has passed, or earlier if its payout is marked received. */
-export function isReceived(b: Booking, today: ISODate): boolean {
-  return b.payoutReceived || b.checkOut <= today;
-}
-
 export interface CashPosition {
   cashOnHand: number;
-  receivable: number;
   unpaidCharges: number;
   estimatedTaxDue: number;
   payables: number;
@@ -179,8 +173,9 @@ export interface CashPosition {
 /** As of `today`; independent of the selected period. */
 export function cashPosition(db: Db, today: ISODate): CashPosition {
   const confirmed = db.bookings.filter(isConfirmed);
-  const received = confirmed.filter((b) => isReceived(b, today)).reduce((s, b) => s + b.amount, 0);
-  const receivable = confirmed.filter((b) => !isReceived(b, today)).reduce((s, b) => s + b.amount, 0);
+  // Every saved booking counts as paid: its amount is what was received for the whole stay.
+  // (The stored payoutReceived flag is kept on records but no longer used.)
+  const received = confirmed.reduce((s, b) => s + b.amount, 0);
   const paid = db.charges.filter((c) => c.paid).reduce((s, c) => s + c.amount, 0);
   const unpaid = db.charges.filter((c) => !c.paid);
   const unpaidCharges = unpaid.reduce((s, c) => s + c.amount, 0);
@@ -196,13 +191,12 @@ export function cashPosition(db: Db, today: ISODate): CashPosition {
   const payables = unpaidCharges + estimatedTaxDue;
   return {
     cashOnHand,
-    receivable,
     unpaidCharges,
     estimatedTaxDue,
     payables,
     overdue,
     overdueCount: overdueList.length,
-    projectedNet: cashOnHand + receivable - payables,
+    projectedNet: cashOnHand - payables,
   };
 }
 

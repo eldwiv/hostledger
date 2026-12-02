@@ -781,7 +781,7 @@ h2.kpi-label {
 }
 .cash-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   margin: 0;
 }
@@ -1185,7 +1185,7 @@ h2.kpi-label {
 }
 @media (max-width: 1100px) {
   .cash-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .chart-grid,
   .settings-grid {
@@ -1241,9 +1241,6 @@ h2.kpi-label {
   .kpi-grid,
   .cash-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .cash-strong {
-    grid-column: span 2;
   }
   .form-grid {
     grid-template-columns: minmax(0, 1fr);

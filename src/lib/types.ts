@@ -23,11 +23,11 @@ export interface Booking {
   guestName: string;
   checkIn: ISODate;
   checkOut: ISODate;
-  /** Total booking income for the stay, before charges and tax. */
+  /** Amount received for the whole stay (every saved booking counts as paid), before charges and tax. */
   amount: number;
   channel: Channel;
   status: BookingStatus;
-  /** Payout has already been received (even if checkout has not passed yet). */
+  /** Legacy: kept so stored bookings load unchanged. No longer read: every saved booking counts as paid. */
   payoutReceived: boolean;
   cleanerId: string | null;
   notes: string;
