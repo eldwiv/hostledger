@@ -33,6 +33,12 @@ jobs:
       - run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
+          # Host accounts (Phase 0). Off unless the repository variable ACCOUNTS_ENABLED is "true".
+          # Repository variables, not secrets: the URL and publishable key are public by design and end up
+          # in the built app. Never put the Supabase secret (service_role) key here or anywhere in this repo.
+          VITE_ACCOUNTS_ENABLED: ${{ vars.ACCOUNTS_ENABLED }}
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
       # App fallback: Pages serves 404.html (the app) for deep links like /app/bookings.
       - run: cp dist/app.html dist/404.html && touch dist/.nojekyll
       # Fetches iCal URLs and writes an encrypted dist/sync/feed.json. Skips (without failing) if secrets are unset.

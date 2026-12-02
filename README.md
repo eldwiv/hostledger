@@ -25,7 +25,7 @@ It builds to a static site in `dist/`, so it can be hosted on any static host (i
 
 ## Data
 
-There is no backend. The whole workspace is one JSON document in the browser's `localStorage` (`hostledger:v1`),
+By default there is no backend. The whole workspace is one JSON document in the browser's `localStorage` (`hostledger:v1`),
 loaded through an async API (`src/data/storage.ts`) so loading and error states are real. Data starts empty.
 "Load demo data" adds sample records tagged `source: 'demo'`; they show a **Demo** badge and a banner, and "Clear demo data" removes them.
 
@@ -34,6 +34,19 @@ loaded through an async API (`src/data/storage.ts`) so loading and error states 
 - **Nightly iCal sync** (below) does the same automatically every night.
 - No exchange-rate source: amounts are never converted; the currency selector sets the single workspace currency label.
 - Tax is an estimate: a user-set flat rate (default 0%) on gross revenue or on profit. Not tax advice.
+
+## Host accounts (Phase 0, behind a feature flag)
+
+Off by default. With the build variable `VITE_ACCOUNTS_ENABLED=true`, hosts sign up and sign in (email and password,
+email must be confirmed) and the workspace is saved to their account in Supabase instead of this browser.
+The same `loadDb` / `saveDb` / `migrate` calls are used; only the store behind them changes.
+
+- Schema and Row Level Security: `supabase/migrations/`. Tests: `npm run test:db` (needs a local Postgres 15+).
+- The calendar-sync passphrase never leaves the device. It is stripped before every save, and the database rejects
+  any workspace that contains one.
+- Settings → **Import my data** reads `hostledger-export.json` (or the copy this browser kept) into the account.
+  The browser copy stays until the host confirms the import worked.
+- Setup, the launch checklist and assumptions: [`docs/accounts.md`](docs/accounts.md).
 
 ## Features added in round 2
 
@@ -177,6 +190,7 @@ npm run dev        # http://localhost:5173
 npm run lint
 npm run typecheck
 npm test
+npm run test:db    # database migration + Row Level Security tests (local Postgres 15+)
 npm run build      # outputs dist/
 npm run check      # all of the above
 ```
