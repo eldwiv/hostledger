@@ -16,7 +16,7 @@ export const PAYMENT_TYPE_LABEL: Record<BookingPaymentType, string> = {
   refund: 'Refund',
 };
 
-/** Channels whose bookings are paid out by the platform, in one payout for the full total. "Direct (other)" (stored as 'other') counts as direct. */
+/** Channels whose bookings are paid out by the platform, in one payout for the full total. "Referral (Agent)" (stored as 'other') counts as direct. */
 export function isPlatformChannel(c: Channel): boolean {
   return c === 'airbnb' || c === 'booking';
 }

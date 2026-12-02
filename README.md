@@ -58,10 +58,10 @@ Each booking keeps a list of **payments** (amount, date, method, reference, type
 Paid in full) are always calculated from that list (`src/lib/bookingPayments.ts`, tested) and never stored. A cancelled booking owes nothing more.
 
 - **Future-dated payments** count as **Expected** until their date, then as Received, everywhere (status, Received, Expected, invoices).
-- **Direct and "Direct (other)" bookings** get a **Deposit received** section (pre-filled from Settings → Bookings → Default deposit %,
+- **Direct and "Referral (Agent)" bookings** get a **Deposit received** section (pre-filled from Settings → Bookings → Default deposit %,
   empty by default) with the balance shown live. Paying the whole total in one go is recorded as a **Full payment**.
   **Record balance payment** (bookings list and calendar) pre-fills what's still owed; record less for a part payment.
-  The channel stored as `other` is labelled "Direct (other)" everywhere; stored data is unchanged.
+  The channel stored as `other` is labelled "Referral (Agent)" everywhere (it was "Other", then "Direct (other)"); stored data is unchanged.
 - **Airbnb and Booking.com** bookings skip the deposit and get one **Platform payout** for the full total, **expected** the day after
   check-in. An expected payout doesn't count as Received until you **Mark received** (list or calendar): the date is pre-filled with
   today and can be changed (not to a future date).
@@ -77,7 +77,7 @@ Paid in full) are always calculated from that list (`src/lib/bookingPayments.ts`
   **Reissue invoice** (voids the old one and starts a new one). Other invoices keep their own payments.
 - **Reports:** the Dashboard shows Received and Expected (balances owed plus payments not yet received) and bases profit on Received.
   Properties, Insights and property statements show Received profit with Booked alongside; Taxes is unchanged. Insights counts
-  "Direct (other)" bookings with Direct.
+  "Referral (Agent)" bookings with Direct.
 - **Old data:** on first load, each booking saved before payments existed gets one payment for its full total, dated at check-in: a
   Full payment (direct), or a Platform payout that is received if the stay has started or the old payout flag was set, otherwise
   expected. Cancelled bookings get none. Direct bookings whose check-in is still ahead appear once in **Review migrated future bookings**
