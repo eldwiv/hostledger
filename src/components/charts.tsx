@@ -21,10 +21,10 @@ export function bucketLabel(p: { start: string }, interval: Interval): string {
   return String(parts(p.start).y);
 }
 
-const axis = { stroke: 'var(--border-strong)', tick: { fill: 'var(--text-muted)', fontSize: 12 }, tickLine: false };
+const axis = { stroke: 'var(--grid)', tick: { fill: 'var(--text-muted)', fontSize: 12 }, tickLine: false };
 const grid = <CartesianGrid stroke="var(--grid)" vertical={false} />;
 const tooltipStyle = {
-  contentStyle: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text)' },
+  contentStyle: { background: 'var(--surface)', border: '1px solid var(--border-strong)', borderRadius: 8, color: 'var(--text)', fontSize: 13 },
   labelStyle: { color: 'var(--text)', fontWeight: 600 },
   itemStyle: { color: 'var(--text)' },
   cursor: { fill: 'var(--hover)', stroke: 'var(--border-strong)' },
