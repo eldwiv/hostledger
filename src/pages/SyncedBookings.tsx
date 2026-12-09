@@ -217,7 +217,7 @@ export function SyncedBookings() {
           <BookingForm
             db={db}
             submitLabel="Create booking"
-            initial={{ propertyId: accepting.propertyId, checkIn: accepting.checkIn, checkOut: accepting.checkOut, notes: accepting.summary, source: 'ical', channel: accepting.channel ?? 'other' }}
+            initial={{ propertyId: accepting.propertyId, checkIn: accepting.checkIn, checkOut: accepting.checkOut, notes: accepting.summary, source: 'ical', channel: accepting.channel ?? 'unknown' }}
             onCancel={() => setAccepting(null)}
             onSave={(b) => {
               update((d) => ({

@@ -37,6 +37,13 @@ describe('eventsFromIcal', () => {
     expect(JSON.stringify(ev)).not.toMatch(/HMABC|1234|abc123/);
     expect(ev[1].maybeBlock).toBe(true);
   });
+
+  it('marks a feed with no channel as unknown, not Referral (Agent)', async () => {
+    const ev = await eventsFromIcal({ key: 'unit-a', url: 'https://x' }, ICS, '2026-12-01');
+    expect(ev.every((e) => e.channel === 'unknown')).toBe(true);
+    const kept = await eventsFromIcal({ key: 'unit-a', url: 'https://x', channel: 'other' }, ICS, '2026-12-01');
+    expect(kept.every((e) => e.channel === 'other')).toBe(true);
+  });
 });
 
 describe('encryption', () => {

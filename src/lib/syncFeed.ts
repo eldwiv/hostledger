@@ -51,7 +51,7 @@ export interface FeedConfig {
   channel?: Channel;
 }
 
-const CHANNELS: Channel[] = ['airbnb', 'booking', 'direct', 'other'];
+const CHANNELS: Channel[] = ['airbnb', 'booking', 'direct', 'other', 'unknown'];
 
 function b64(bytes: Uint8Array): string {
   let s = '';
@@ -112,7 +112,7 @@ const BLOCK_HINT = /not available|blocked|closed|unavailable/i;
  * digits) are dropped; UIDs are hashed. Stays that ended more than `keepDays` ago are skipped.
  */
 export async function eventsFromIcal(cfg: FeedConfig, ics: string, today: ISODate, keepDays = 60): Promise<FeedEvent[]> {
-  const channel = cfg.channel && CHANNELS.includes(cfg.channel) ? cfg.channel : 'other';
+  const channel = cfg.channel && CHANNELS.includes(cfg.channel) ? cfg.channel : 'unknown';
   const cutoff = addDays(today, -keepDays);
   const out: FeedEvent[] = [];
   for (const e of parseIcal(ics)) {

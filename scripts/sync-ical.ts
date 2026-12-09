@@ -47,7 +47,7 @@ async function main() {
   const statuses: FeedStatus[] = [];
   const events: FeedEvent[] = [];
   for (const cfg of configs) {
-    const channel = cfg.channel ?? 'other';
+    const channel = cfg.channel ?? 'unknown';
     try {
       const evs = await eventsFromIcal(cfg, await fetchText(cfg.url), today);
       events.push(...evs);

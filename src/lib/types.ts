@@ -1,7 +1,8 @@
 /** Dates are ISO calendar dates (YYYY-MM-DD). Ranges are [start, end): end is exclusive. */
 export type ISODate = string;
 
-export type Channel = 'airbnb' | 'booking' | 'direct' | 'other';
+/** 'other' is shown as "Referral (Agent)". 'unknown' marks calendar imports whose channel wasn't set. */
+export type Channel = 'airbnb' | 'booking' | 'direct' | 'other' | 'unknown';
 export type BookingStatus = 'confirmed' | 'cancelled';
 /** Where a record came from. 'demo' records are sample data and never synced. */
 export type RecordSource = 'manual' | 'ical' | 'demo';
