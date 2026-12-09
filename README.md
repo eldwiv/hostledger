@@ -61,7 +61,7 @@ Paid in full) are always calculated from that list (`src/lib/bookingPayments.ts`
 - **Direct and "Referral (Agent)" bookings** get a **Deposit received** section (pre-filled from Settings → Bookings → Default deposit %,
   empty by default) with the balance shown live. Paying the whole total in one go is recorded as a **Full payment**.
   **Record balance payment** (bookings list and calendar) pre-fills what's still owed; record less for a part payment.
-  The channel stored as `other` is labelled "Referral (Agent)" everywhere (it was "Other", then "Direct (other)"); stored data is unchanged.
+  The channel stored as `other` is labelled "Referral (Agent)" everywhere (it was "Other", then "Direct (other)"); stored data is unchanged. Calendar imports with no channel set are stored as `unknown` and labelled "Unknown channel"; Insights shows them as their own row.
 - **Airbnb and Booking.com** bookings skip the deposit and get one **Platform payout** for the full total, **expected** the day after
   check-in. An expected payout doesn't count as Received until you **Mark received** (list or calendar): the date is pre-filled with
   today and can be changed (not to a future date).
@@ -159,7 +159,7 @@ Setup:
        { "key": "unit-a", "channel": "booking", "url": "https://ical.booking.com/v1/export?t=..." }
      ]
      ```
-     `channel` is one of `airbnb`, `booking`, `direct`, `other`. Treat the URLs as secrets: anyone with one can read that calendar.
+     `channel` is one of `airbnb`, `booking`, `direct`, `other` (Referral (Agent)) or `unknown`. A feed without a channel is imported as `unknown` ("Unknown channel"), so it never counts toward Referral (Agent) or Direct. Treat the URLs as secrets: anyone with one can read that calendar.
    - `SYNC_PASSPHRASE`: at least 16 characters (a long random phrase).
 2. Actions → "Deploy to GitHub Pages" → Run workflow (or wait for the night run).
 3. In the app: set each property's **Sync key** to its `key`, then Settings → Calendar sync → enter the same passphrase.
